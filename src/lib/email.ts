@@ -47,9 +47,9 @@ export async function sendOrderEmail(data: OrderEmailData) {
 </head>
 <body>
   <div class="container">
-    <div class="header">
-      <h1>${config.logoHtml}</h1>
-      <div class="badge">Comanda #${data.order_id}</div>
+    <!-- Email catre atelier: fara logo; header navy pal; numarul comenzii = link direct in admin -->
+    <div class="header" style="background:#3b4a6b;color:#ffffff;padding:24px 32px;">
+      <a href="${String(config.domain || "").replace(/\/+$/, "")}/admin?order=${encodeURIComponent(String(data.order_id))}" title="Deschide comanda în admin" style="color:#d6e4ff;text-decoration:underline;font-size:20px;font-weight:700;font-family:'Segoe UI',Arial,sans-serif;">Comanda #${data.order_id}</a>
     </div>
     <div class="body">
       <table>
