@@ -2877,6 +2877,23 @@ h2.eyebrow { margin: 0 0 14px; }
   .pd-form__qty { max-width: none; }
   .pd-form__totals { min-width: 0; width: 100%; }
 }
+/* Pe telefon fiecare camp pe randul lui, cat toata latimea sectiunii (nume,
+   telefon, email, judet, localitate...) — cerere user; pe doua coloane ieseau
+   inguste si inegale. */
+@media (max-width: 640px) {
+  .pd-form__grid { grid-template-columns: minmax(0, 1fr); }
+}
+.pd-form__alerta {
+  margin: 4px 0 12px;
+  padding: 0.6rem 0.9rem;
+  border: 1.5px dashed #dc2626;
+  border-radius: 6px;
+  color: #dc2626;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
 @media (min-width: 820px) {
   .pd-form--stacked .pd-form__grid { grid-template-columns: repeat(4, 1fr); gap: 14px; }
   .pd-form--stacked .pd-form__row--full { grid-column: 1 / -1; }

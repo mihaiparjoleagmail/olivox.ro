@@ -376,6 +376,8 @@ export default function OrderForm({
           </div>
         </div>
       </div>
+      {/* Intre total si buton: plata e doar online, direct catre Snep. */}
+      <p className="pd-form__alerta">⚠️ NU LIVRĂM CU PLATA LA CURIER</p>
       {errorMsg && <p className="pd-form__error">{errorMsg}</p>}
       <button type="submit" className="pd-form__submit" disabled={submitting || !inStock}>
         {submitting ? "Se trimite..." : inStock ? "Comanda acum" : "Indisponibil momentan"}
