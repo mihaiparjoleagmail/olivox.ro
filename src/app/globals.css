@@ -1878,11 +1878,20 @@ h3, h4 {
   transform: scale(1.05);
 }
 
+/* Fundalul alb al pozelor de la furnizor (mysnep) dispare in crem-ul cardului:
+   cu `multiply`, albul ia culoarea fundalului, iar produsul ramane intact — nimic
+   nu se decupeaza, fisierele nu se ating. Ales de user dupa un test pe 9 produse
+   (incl. tricou alb, gel Aloe, ochelari albi), varianta „crem mai profund”.
+   Doar pe cardurile din liste; imaginea mare de pe pagina produsului ramane pe
+   alb, pentru fidelitatea culorii. */
 .product-card__img-wrap {
   aspect-ratio: 1;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--color-bg-soft, #f3eee0);
   padding-top: 8px;
+}
+.product-card__img-wrap img {
+  mix-blend-mode: multiply;
 }
 
 .product-card__info {
