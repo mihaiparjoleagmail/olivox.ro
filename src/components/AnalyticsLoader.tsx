@@ -4,7 +4,9 @@ import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { getConsent, trackPageView } from "@/lib/analytics";
 
-const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "";
+// Proprietatea GA4 „olivox.ro” (565909636, cont Analytics al Mirelei), creată 26.11.2026.
+// Codul de măsurare nu e secret; variabila de mediu îl poate suprascrie.
+const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "G-C8KF1CK0MV";
 const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || "";
 
 function injectScript(id: string, src: string) {
