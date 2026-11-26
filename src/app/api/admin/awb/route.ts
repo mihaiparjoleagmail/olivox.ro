@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { adresaComenzii } from "@/lib/address";
 import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
 import { getSiteConfig } from "@/lib/site-config";
 
@@ -50,11 +51,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Autentificare FanCourier esuata. Verifica username/parola in Setari." }, { status: 500 });
     }
 
-    // Parse address: "strada, localitate, judet"
-    const addressParts = order.address?.split(",").map((s: string) => s.trim()) || [];
-    const street = addressParts[0] || order.address || "";
-    const locality = addressParts[1] || "";
-    const county = addressParts[2] || "";
+    // Adresa din coloanele separate (vezi @/lib/address) — nu desfacem `address` la
+    // virgule: "bloc 4, etaj 2" ajungea localitate pe AWB.
+    const a = adresaComenzii(order);
+    const street = a.strada || order.address || "";
+    const locality = a.localitate;
+    const county = a.judet;
 
     const sc = await getSiteConfig();
 

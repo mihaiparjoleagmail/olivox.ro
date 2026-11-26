@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { adresaComenzii } from "@/lib/address";
 import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
 import crypto from "crypto";
 
@@ -110,10 +111,11 @@ export async function POST(request: Request) {
         localitate = parts[2] || "";
         judet = parts[3] || "";
       } else {
-        const parts = raw.split(",").map((s: string) => s.trim());
-        adresa = parts[0] || "";
-        localitate = parts[1] || "";
-        judet = parts[2] || "";
+        // Din coloanele separate (vezi @/lib/address), nu din `address` desfacut la virgule.
+        const a = adresaComenzii(order);
+        adresa = a.strada || raw;
+        localitate = a.localitate;
+        judet = a.judet;
       }
     } catch { /* best effort */ }
 

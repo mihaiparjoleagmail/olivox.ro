@@ -69,6 +69,10 @@ export async function POST(request: Request) {
       custom_field_values: body.custom_field_values || {},
       birth_date: birthDate,
       postal_code: postalCode,
+      // Adresa si pe bucati, in coloane separate — vezi @/lib/address.
+      county: String(body.county || "").trim(),
+      localitate: String(body.localitate || "").trim(),
+      strada: String(body.strada || "").trim(),
     });
 
     const emailErrors: string[] = [];

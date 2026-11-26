@@ -22,6 +22,10 @@ export interface Order {
   /** Data nasterii clientului, in format dd.mm.yyyy (text, exact cum e ceruta in formular). */
   birth_date?: string;
   postal_code?: string;
+  /** Adresa pe bucati (vezi @/lib/address); `address` e doar textul compus. */
+  county?: string;
+  localitate?: string;
+  strada?: string;
   created_at: string;
 }
 
@@ -56,6 +60,9 @@ export async function createOrder(order: {
   custom_field_values?: Record<string, unknown>;
   birth_date?: string;
   postal_code?: string;
+  county?: string;
+  localitate?: string;
+  strada?: string;
 }): Promise<Order> {
   let payload: Record<string, unknown> = { ...order, status: "in procesare" };
   const dropped = new Set<string>();

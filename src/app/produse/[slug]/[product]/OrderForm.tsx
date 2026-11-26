@@ -226,6 +226,10 @@ export default function OrderForm({
           birth_date: birthDate,
           postal_code: postalCode,
           address: combinedAddress,
+          // Adresa si pe bucati, in coloane separate — vezi @/lib/address.
+          county: judetName,
+          localitate,
+          strada: strada.trim(),
           observations,
           // Serverul recalculeaza transportul din setari; le trimitem doar ca fallback.
           products_value: productsTotal,

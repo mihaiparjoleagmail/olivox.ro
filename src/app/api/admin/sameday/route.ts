@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { adresaComenzii } from "@/lib/address";
 import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
 import { getSiteConfig } from "@/lib/site-config";
 
@@ -95,10 +96,11 @@ export async function POST(request: Request) {
       }
     } catch {}
   } else {
-    const addressParts = order.address?.split(",").map((s: string) => s.trim()) || [];
-    street = addressParts[0] || order.address || "";
-    city = addressParts[1] || "";
-    county = addressParts[2] || "";
+    // Din coloanele separate (vezi @/lib/address), nu din `address` desfacut la virgule.
+    const a = adresaComenzii(order);
+    street = a.strada || order.address || "";
+    city = a.localitate;
+    county = a.judet;
   }
 
   // Build form data (Sameday API v2 format)

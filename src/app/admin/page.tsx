@@ -7,6 +7,7 @@ import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { getAdminAuth, setAdminAuth, clearAdminAuth } from "@/lib/admin-auth";
+import { adresaComenzii, compuneAdresa } from "@/lib/address";
 
 // ===== TYPES =====
 interface CustomFieldValue {
@@ -31,6 +32,9 @@ interface Order {
   /** dd.mm.yyyy */
   birth_date?: string;
   postal_code?: string;
+  county?: string;
+  localitate?: string;
+  strada?: string;
   observations: string;
   status: string;
   awb_number?: string;
@@ -254,9 +258,11 @@ function formatShortDate(dateStr: string): string {
   return `${day}.${month}.${year} ${hours}:${mins}`;
 }
 
-function parseAddress(addr: string) {
-  const parts = addr?.split(",").map((s) => s.trim()) || [];
-  return { street: parts[0] || addr || "", locality: parts[1] || "", county: parts[2] || "" };
+// Adresa vine din coloanele separate ale comenzii (county / localitate / strada)
+// — vezi @/lib/address. `address` nu se mai desface la virgule.
+function parseAddress(o: Order) {
+  const a = adresaComenzii(o);
+  return { street: a.strada || (a.localitate ? "" : o.address || ""), locality: a.localitate, county: a.judet };
 }
 
 // ===== ORDERS PANEL =====
@@ -496,7 +502,7 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
               </thead>
               <tbody>
                 {paginated.map((order) => {
-                  const addr = parseAddress(order.address);
+                  const addr = parseAddress(order);
                   const history = getClientHistory(order);
                   return (
                     <tr key={order.id} className={expandedId === order.id ? "ot-row--expanded" : ""} onClick={() => {
@@ -2867,12 +2873,13 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
       // For easybox, strada shows the full easybox address; judet/localitate empty so admin can fill if switching to home delivery
       setStradaVal(order.address);
     } else {
-      const parts = order.address?.split(",").map((s: string) => s.trim()) || [];
-      setStradaVal(parts[0] || "");
-      setLocalitateVal(parts[1] || "");
-      setJudetName(parts[2] || "");
+      // Direct din coloanele separate (vezi @/lib/address), fara desfacere la virgule.
+      const a = adresaComenzii(order);
+      setStradaVal(a.strada);
+      setLocalitateVal(a.localitate);
+      setJudetName(a.judet);
     }
-  }, [order.address, isEasybox]);
+  }, [order.address, order.county, order.localitate, order.strada, isEasybox]);
 
   // Load lockers when editing any order
   useEffect(() => {
@@ -2939,13 +2946,17 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
 
   const saveDetails = async () => {
     setSaving(true);
-    // If admin filled judet+localitate, build normal address (overrides easybox)
-    const address = (localitateVal && judetName) ? [stradaVal, localitateVal, judetName].filter(Boolean).join(", ") : stradaVal;
+    // Fiecare bucata in coloana ei; `address` e doar textul compus din ele.
+    // Easybox fara localitate completata: ramane adresa lockerului ca atare.
+    const bucati = { judet: judetName.trim(), localitate: localitateVal.trim(), strada: stradaVal.trim() };
+    const easyboxNeatins = /^easybox:/i.test(bucati.strada) && !bucati.localitate;
+    const address = easyboxNeatins ? bucati.strada : compuneAdresa(bucati);
+    const coloane = easyboxNeatins ? {} : { county: bucati.judet, localitate: bucati.localitate, strada: bucati.strada };
     const { custom_field_values, order_value, locker_id, ...rest } = f;
     await fetch("/api/admin/orders", {
       method: "PATCH",
       headers: { Authorization: auth, "Content-Type": "application/json" },
-      body: JSON.stringify({ id: order.id, ...rest, address, custom_field_values, order_value: Number(order_value) || 0, locker_id: locker_id ? String(locker_id) : null }),
+      body: JSON.stringify({ id: order.id, ...rest, address, ...coloane, custom_field_values, order_value: Number(order_value) || 0, locker_id: locker_id ? String(locker_id) : null }),
     });
     setSaving(false);
     setEditing(false);
@@ -3029,7 +3040,18 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
           {order.birth_date && <tr><td>Data nasterii</td><td>{order.birth_date}</td></tr>}
           {judetName && <tr><td>Județ</td><td>{judetName}</td></tr>}
           {localitateVal && <tr><td>Localitate</td><td>{localitateVal}</td></tr>}
-          <tr><td>Adresa</td><td>{order.address}</td></tr>
+          {(() => {
+            // Judet / Localitate / Adresa pe randuri separate, din coloanele comenzii.
+            const a = adresaComenzii(order);
+            if (!a.judet && !a.localitate) return <tr><td>Adresa</td><td>{order.address}</td></tr>;
+            return (
+              <>
+                <tr><td>Judet</td><td>{a.judet || "-"}</td></tr>
+                <tr><td>Localitate</td><td>{a.localitate || "-"}</td></tr>
+                <tr><td>Adresa</td><td>{a.strada || "-"}</td></tr>
+              </>
+            );
+          })()}
           {order.postal_code && <tr><td>Cod postal</td><td>{order.postal_code}</td></tr>}
           <tr><td>Valoare</td><td><strong style={{ color: "var(--color-accent)" }}>{order.order_value || 0} RON</strong>{order.shipping_cost ? <span style={{ color: "var(--color-text-muted)", fontSize: "0.75rem" }}> (din care {order.shipping_cost} RON transport)</span> : null}</td></tr>
           {order.observations && <tr><td>Obs</td><td>{order.observations}</td></tr>}
@@ -3083,7 +3105,9 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
         <div className="order-edit-row">
           <label>Localitate</label>
           <select value={localitateVal} onChange={(e) => setLocalitateVal(e.target.value)}>
-            <option value="">{localitati.length ? "Selecteaza" : localitateVal || "..."}</option>
+            <option value="">{localitati.length ? "Selecteaza" : "..."}</option>
+            {/* Localitatea salvata apare chiar daca nu e in lista — altfel pare pierduta. */}
+            {localitateVal && !localitati.includes(localitateVal) && <option value={localitateVal}>{localitateVal} (din comanda)</option>}
             {localitati.map((l) => <option key={l} value={l}>{l}</option>)}
           </select>
         </div>
