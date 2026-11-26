@@ -21,6 +21,7 @@ export default function Header() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const handleSearchSubmit = () => {
@@ -82,7 +83,23 @@ export default function Header() {
               onKeyDown={(e) => { if (e.key === "Enter") handleSearchSubmit(); if (e.key === "Escape") { setSearchOpen(false); setSearchQuery(""); } }}
               onBlur={() => { if (!searchQuery) setSearchOpen(false); }} />
           </div>
-          <nav className="site-header__links" style={{ display: "flex", gap: 16, alignItems: "center" }} aria-label="Navigare principala">
+          {/* Pe mobil (<768px) linkurile stau intr-un meniu restrans: intinse pe un
+              rand ieseau din ecran langa logo si cautare. Vezi .site-menu-btn in CSS. */}
+          <button
+            type="button"
+            className="site-menu-btn"
+            aria-label={menuOpen ? "Inchide meniul" : "Deschide meniul"}
+            aria-expanded={menuOpen}
+            aria-controls="site-header-links"
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            {menuOpen ? (
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+            )}
+          </button>
+          <nav id="site-header-links" className={`site-header__links${menuOpen ? " site-header__links--open" : ""}`} aria-label="Navigare principala">
             <a href="/olivox-supliment-antioxidant" className="site-header__link">Olivox</a>
             <a href="/ghid/suplimente-alimentare-naturale" className="site-header__link">Ghiduri</a>
             <a href="/articole" className="site-header__link">Articole</a>
