@@ -2883,6 +2883,99 @@ h2.eyebrow { margin: 0 0 14px; }
 @media (max-width: 640px) {
   .pd-form__grid { grid-template-columns: minmax(0, 1fr); }
 }
+/* Rand informativ: plata doar online, cu iconul de card in stanga. */
+.pd-form__plata {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+.pd-form__plata-icon { width: auto; height: 22px; justify-self: center; color: var(--color-primary); }
+.pd-form__plata span { text-align: center; line-height: 1.3; }
+.pd-form__plata strong { display: block; font-size: 0.92rem; color: var(--color-primary); }
+.pd-form__plata small { display: block; font-size: 0.75rem; color: var(--color-text-muted); }
+
+/* Fereastra de multumire dupa plasarea comenzii. */
+.pd-thanks-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(31, 43, 33, 0.55);
+  animation: pd-thanks-fade 0.2s ease-out;
+}
+.pd-thanks {
+  width: 100%;
+  max-width: 440px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 30px 26px 24px;
+  border-radius: var(--radius);
+  background: var(--color-surface, #fff);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+  text-align: center;
+  color: var(--color-text);
+  animation: pd-thanks-in 0.25s ease-out;
+}
+.pd-thanks__mark {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+  color: #fff;
+  background: var(--color-primary);
+}
+.pd-thanks h3 {
+  font-family: var(--font-serif);
+  font-size: 1.7rem;
+  line-height: 1.15;
+  color: var(--color-primary);
+  margin: 0 0 12px;
+}
+.pd-thanks p { margin: 0 0 12px; line-height: 1.55; font-size: 0.98rem; }
+.pd-thanks__alerta {
+  padding: 10px 12px;
+  border: 1.5px dashed #dc2626;
+  border-radius: 6px;
+  color: #b91c1c;
+}
+.pd-thanks__semnatura {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.35rem;
+  color: var(--color-accent);
+  margin: 4px 0 16px !important;
+}
+.pd-thanks__btn {
+  min-width: 160px;
+  padding: 11px 22px;
+  border: 0;
+  border-radius: 100px;
+  background: var(--color-primary);
+  color: #fff;
+  font-family: var(--font);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pd-thanks__btn:hover { background: var(--color-primary-soft); }
+@keyframes pd-thanks-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pd-thanks-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .pd-thanks-overlay, .pd-thanks { animation: none; }
+}
+
 .pd-form__alerta {
   margin: 4px 0 12px;
   padding: 0.6rem 0.9rem;

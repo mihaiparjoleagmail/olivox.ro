@@ -5,6 +5,18 @@ import { trackEvent } from "@/lib/analytics";
 import { resolveShippingCost, type ShippingTier } from "@/lib/shipping";
 import { displayPrice, lineTotal } from "@/lib/price";
 
+/** Card bancar (banda + cip), in culoarea textului — randul „Plata online cu cardul”. */
+function IconCard() {
+  return (
+    <svg className="pd-form__plata-icon" viewBox="0 0 48 32" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4" y="3" width="40" height="26" rx="4" />
+      <path d="M4 11h40" />
+      <rect x="9" y="16" width="8" height="6" rx="1.5" />
+      <path d="M24 22h12" />
+    </svg>
+  );
+}
+
 interface BeaconPayload {
   customer_name: string;
   customer_phone: string;
@@ -75,6 +87,15 @@ export default function OrderForm({
   const [observations, setObservations] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [thanksOpen, setThanksOpen] = useState(true);
+  useEffect(() => {
+    if (!success || !thanksOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setThanksOpen(false); };
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey); };
+  }, [success, thanksOpen]);
   const [errorMsg, setErrorMsg] = useState("");
 
   const sessionIdRef = useRef<string | null>(null);
@@ -272,6 +293,21 @@ export default function OrderForm({
 
   if (success) {
     return (
+      <>
+      {/* Fereastra de multumire (cerere user, semnata Mirela): plata e doar online,
+          nu livram cu plata ramburs la curier. Se inchide cu butonul / fundalul / Esc. */}
+      {thanksOpen && (
+        <div className="pd-thanks-overlay" onClick={(e) => { if (e.target === e.currentTarget) setThanksOpen(false); }}>
+          <div className="pd-thanks" role="dialog" aria-modal="true" aria-labelledby="pd-thanks-title">
+            <div className="pd-thanks__mark" aria-hidden="true">✓</div>
+            <h3 id="pd-thanks-title">Vă mulțumim pentru comandă!</h3>
+            <p>Vă voi contacta în cel mai scurt timp pentru a vă îndruma cum să procedați cu plata <strong>ONLINE</strong>.</p>
+            <p className="pd-thanks__alerta">Rețineți că nu se <strong>LIVREAZĂ PRODUSE CU PLATA RAMBURS LA CURIER</strong>.</p>
+            <p className="pd-thanks__semnatura">Mirela</p>
+            <button type="button" className="pd-thanks__btn" onClick={() => setThanksOpen(false)} autoFocus>Am înțeles</button>
+          </div>
+        </div>
+      )}
       <div className="pd-success">
         <h3>Multumim pentru comanda!</h3>
         <p>Te contactam in cel mai scurt timp pentru confirmare.</p>
@@ -281,6 +317,7 @@ export default function OrderForm({
           si nu se plateste nimic la curier.
         </p>
       </div>
+      </>
     );
   }
 
@@ -377,6 +414,13 @@ export default function OrderForm({
         </div>
       </div>
       {/* Intre total si buton: plata e doar online, direct catre Snep. */}
+      <div className="pd-form__plata">
+        <IconCard />
+        <span>
+          <strong>Plată online cu cardul</strong>
+          <small>primești linkul securizat de plată după confirmarea comenzii</small>
+        </span>
+      </div>
       <p className="pd-form__alerta">⚠️ NU LIVRĂM CU PLATA LA CURIER</p>
       {errorMsg && <p className="pd-form__error">{errorMsg}</p>}
       <button type="submit" className="pd-form__submit" disabled={submitting || !inStock}>
