@@ -1882,8 +1882,8 @@ h3, h4 {
    cu `multiply`, albul ia culoarea fundalului, iar produsul ramane intact — nimic
    nu se decupeaza, fisierele nu se ating. Ales de user dupa un test pe 9 produse
    (incl. tricou alb, gel Aloe, ochelari albi), varianta „crem mai profund”.
-   Doar pe cardurile din liste; imaginea mare de pe pagina produsului ramane pe
-   alb, pentru fidelitatea culorii. */
+   Acelasi lucru si pe imaginea mare din pagina produsului (.pd-hero__img), la
+   cererea userului (27 nov). */
 .product-card__img-wrap {
   aspect-ratio: 1;
   overflow: hidden;
@@ -2472,6 +2472,10 @@ a.pagination__btn {
   height: 82%;
   object-fit: contain;
   display: block;
+  /* Albul pozei ia crem-ul din .pd-hero__media (gradient bg-soft -> bg), ca la
+     cardurile de produs. Merge doar cat timp parintele are fundal crem opac si
+     nimic intre ele nu izoleaza blend-ul (transform/opacity/filter). */
+  mix-blend-mode: multiply;
 }
 
 .pd-hero__info { display: flex; flex-direction: column; gap: 14px; }
