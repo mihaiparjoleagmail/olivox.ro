@@ -68,6 +68,7 @@ export default function Footer() {
           <div className="footer-links">
             <a href="/despre">Despre</a>
             <a href="/de-ce-snep">De ce Snep</a>
+            <a href="/devino-distribuitor">★ Devino distribuitor</a>
             <a href="/livrare-si-retur">Livrare si retur</a>
             <a href="/intrebari-frecvente">Intrebari frecvente</a>
             <a href="/glosar">Glosar</a>

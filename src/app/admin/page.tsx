@@ -8,6 +8,7 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from "@dnd-kit/utilities";
 import { getAdminAuth, setAdminAuth, clearAdminAuth } from "@/lib/admin-auth";
 import { adresaComenzii, compuneAdresa } from "@/lib/address";
+import DistributorsPanel from "./DistributorsPanel";
 
 // ===== TYPES =====
 interface CustomFieldValue {
@@ -110,7 +111,7 @@ const STATUS_COLORS: Record<string, string> = {
   "in procesare": "#f59e0b", finalizata: "#10b981", livrat: "#059669", anulata: "#6b7280", retur: "#dc2626",
 };
 
-type Tab = "dashboard" | "comenzi" | "abandonate" | "categorii" | "produse" | "homepage" | "recenzii" | "statistici" | "setari";
+type Tab = "dashboard" | "comenzi" | "abandonate" | "distribuitori" | "categorii" | "produse" | "homepage" | "recenzii" | "statistici" | "setari";
 
 interface AbandonedCart {
   id: number;
@@ -139,6 +140,8 @@ export default function AdminPage() {
   const [allOrders, setAllOrders] = useState<Order[]>([]);
   const [newOrdersCount, setNewOrdersCount] = useState(0);
   const [abandonedCount, setAbandonedCount] = useState(0);
+  const [distCount, setDistCount] = useState(0);
+  const [focusDistId, setFocusDistId] = useState<number | null>(null);
   const [directOrderId, setDirectOrderId] = useState<number | null>(null);
   const [ordersRefreshKey, setOrdersRefreshKey] = useState(0);
 
@@ -146,6 +149,7 @@ export default function AdminPage() {
     const params = new URLSearchParams(window.location.search);
     const orderId = params.get("order");
     if (orderId) { setDirectOrderId(Number(orderId)); setTab("comenzi"); }
+    if (params.get("tab") === "distribuitori") { setTab("distribuitori"); const d = Number(params.get("d")); if (d) setFocusDistId(d); }
     const saved = getAdminAuth();
     if (saved) {
       setAuthHeader(saved); setLoggedIn(true);
@@ -156,6 +160,10 @@ export default function AdminPage() {
       fetch("/api/admin/abandoned-carts", { headers: { Authorization: saved } })
         .then(r => r.json())
         .then(data => { if (Array.isArray(data)) setAbandonedCount(data.filter((f: { resolved_at: string | null }) => !f.resolved_at).length); })
+        .catch(() => {});
+      fetch("/api/admin/distributors", { headers: { Authorization: saved } })
+        .then(r => r.json())
+        .then(d => { if (Array.isArray(d)) setDistCount(d.filter((x: { status: string }) => x.status === "pending").length); })
         .catch(() => {});
     }
   }, []);
@@ -170,6 +178,10 @@ export default function AdminPage() {
       fetch("/api/admin/abandoned-carts", { headers: { Authorization: auth } })
         .then(r => r.json())
         .then(d => { if (Array.isArray(d)) setAbandonedCount(d.filter((f: { resolved_at: string | null }) => !f.resolved_at).length); })
+        .catch(() => {});
+      fetch("/api/admin/distributors", { headers: { Authorization: auth } })
+        .then(r => r.json())
+        .then(d => { if (Array.isArray(d)) setDistCount(d.filter((x: { status: string }) => x.status === "pending").length); })
         .catch(() => {});
     }
   };
@@ -207,6 +219,11 @@ export default function AdminPage() {
             {abandonedCount > 0 && <span className="admin-tab__badge" style={{ background: "#f59e0b" }}>{abandonedCount}</span>}
             <svg className="admin-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/></svg>
           </button>
+          <button className={`admin-tab ${tab === "distribuitori" ? "admin-tab--active" : ""}`} onClick={() => setTab("distribuitori")} title="Distribuitori">
+            <span className="admin-tab__text">Distribuitori</span>
+            {distCount > 0 && <span className="admin-tab__badge" style={{ background: "#b8873a" }}>{distCount}</span>}
+            <svg className="admin-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
           <button className={`admin-tab ${tab === "statistici" ? "admin-tab--active" : ""}`} onClick={() => setTab("statistici")}>
             <span className="admin-tab__text">Statistici</span>
             <svg className="admin-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
@@ -239,6 +256,7 @@ export default function AdminPage() {
       {tab === "dashboard" && <DashboardPanel orders={allOrders} onNavigate={setTab} />}
       {tab === "comenzi" && <OrdersPanel key={`${directOrderId || "list"}-${ordersRefreshKey}`} auth={authHeader} onCountUpdate={(n) => { setNewOrdersCount(n); }} onOrdersLoaded={setAllOrders} initialOrderId={directOrderId} />}
       {tab === "abandonate" && <AbandonedCartsPanel auth={authHeader} onCountUpdate={setAbandonedCount} />}
+      {tab === "distribuitori" && <DistributorsPanel auth={authHeader} onCountUpdate={setDistCount} focusId={focusDistId} />}
       {tab === "statistici" && <StatisticsPanel orders={allOrders} />}
       {tab === "categorii" && <CategoriesPanel auth={authHeader} />}
       {tab === "produse" && <ProductsPanel auth={authHeader} />}

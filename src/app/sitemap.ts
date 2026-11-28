@@ -51,6 +51,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/contact`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
     { url: `${BASE}/despre`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: `${BASE}/de-ce-snep`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${BASE}/devino-distribuitor`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: `${BASE}/livrare-si-retur`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
     { url: `${BASE}/intrebari-frecvente`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: `${BASE}/glosar`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },

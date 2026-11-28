@@ -19,6 +19,7 @@ const KNOWN_PREFIXES = [
   "/livrare-si-retur",
   "/despre",
   "/de-ce-snep",
+  "/devino-distribuitor",
   "/ghid",
   "/brand",
   "/olivox-supliment-antioxidant",

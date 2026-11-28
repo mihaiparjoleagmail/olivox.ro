@@ -114,6 +114,10 @@ export default function Header() {
             <a href="/ghid/suplimente-alimentare-naturale" className="site-header__link">Ghiduri</a>
             <a href="/articole" className="site-header__link">Articole</a>
             <a href="/contact" className="site-header__link">Contact</a>
+            <a href="/devino-distribuitor" className="site-header__link site-header__link--star">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              Devino distribuitor
+            </a>
           </nav>
         </div>
 
