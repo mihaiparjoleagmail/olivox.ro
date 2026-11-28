@@ -4318,3 +4318,214 @@ h2.eyebrow { margin: 0 0 14px; }
 .pd-hero__prospect:focus-visible {
   color: var(--color-accent-hover);
 }
+
+/* =======================================================================
+   COS (multi-produs): iconita din antet, confirmarea de pe pagina de produs,
+   pagina /cos. Aceleasi tokenuri ca formularul vechi (crem, olive, Nunito).
+   ======================================================================= */
+.site-cart {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  margin-left: 4px;
+  border-radius: 8px;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+.site-cart:hover { background: var(--color-bg-soft); }
+.site-cart__count {
+  position: absolute;
+  top: 3px;
+  right: 1px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 100px;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 19px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 768px) {
+  /* Pe desktop linkurile vin dupa cos; cosul sta la capatul randului. */
+  .site-cart { order: 5; margin-left: 8px; }
+}
+
+.cart-ship-hint {
+  margin: 2px 0 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-soft);
+  color: var(--color-primary);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+.cart-ship-hint strong { color: var(--color-accent-hover); }
+
+.cart-added {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid rgba(90, 138, 77, 0.35);
+  border-radius: var(--radius);
+  background: rgba(90, 138, 77, 0.08);
+}
+.cart-added__msg { margin: 0 0 10px; font-size: 0.92rem; color: var(--color-text); line-height: 1.45; }
+.cart-added__msg > span { color: var(--color-success); font-weight: 800; margin-right: 2px; }
+.cart-added__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cart-added__primary,
+.cart-added__secondary {
+  flex: 1 1 200px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cart-added__primary { background: var(--color-accent); color: #fff; border: 0; }
+.cart-added__primary:hover { background: var(--color-accent-hover); }
+.cart-added__secondary { background: var(--color-surface); color: var(--color-primary); border: 1px solid var(--color-border); }
+.cart-added__secondary:hover { background: var(--color-bg-soft); }
+
+.cart-page { max-width: 860px; margin: 0 auto; padding: 8px 0 32px; }
+.cart-page__title {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  margin: 8px 0 16px;
+}
+.cart-empty {
+  padding: 28px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  text-align: center;
+}
+.cart-empty p { margin: 0 0 14px; color: var(--color-text-muted); }
+.cart-empty__btn { display: inline-block; width: auto; text-decoration: none; }
+.cart-link { display: inline-block; margin-top: 6px; color: var(--color-primary); font-size: 0.88rem; font-weight: 600; }
+
+.cart-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.cart-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto auto 36px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--color-border);
+}
+.cart-row:first-child { border-top: 0; }
+.cart-row__img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  mix-blend-mode: multiply;
+  display: block;
+}
+.cart-row__info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cart-row__name { color: var(--color-text); font-weight: 700; font-size: 0.95rem; line-height: 1.3; text-decoration: none; overflow-wrap: anywhere; }
+a.cart-row__name:hover { color: var(--color-primary); text-decoration: underline; }
+.cart-row__unit { color: var(--color-text-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.cart-row__qty { display: inline-flex; align-items: stretch; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; background: var(--color-bg); }
+.cart-row__qty button {
+  width: 36px;
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cart-row__qty button:disabled { opacity: 0.35; cursor: default; }
+.cart-row__qty input {
+  width: 44px;
+  border: 0;
+  border-left: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
+  background: #fff;
+  text-align: center;
+  font-family: var(--font);
+  font-size: 0.95rem;
+  color: var(--color-text);
+  -moz-appearance: textfield;
+}
+.cart-row__qty input::-webkit-outer-spin-button,
+.cart-row__qty input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.cart-row__total { color: var(--color-primary); font-size: 1rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; min-width: 72px; }
+.cart-row__remove {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.cart-row__remove:hover { background: rgba(169, 68, 66, 0.1); color: var(--color-danger); }
+
+.cart-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  margin-left: auto;
+  max-width: 380px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.cart-totals .pd-form__total {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px dashed var(--color-border);
+}
+.cart-form__total { margin: 16px 0 6px; min-width: 0; }
+
+/* Telefon: imaginea + numele pe un rand, cantitatea si totalul pe al doilea. */
+@media (max-width: 600px) {
+  .cart-row {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "img info remove"
+      "img qty total";
+    row-gap: 10px;
+    column-gap: 10px;
+    padding: 12px;
+  }
+  .cart-row__img { grid-area: img; width: 56px; height: 56px; align-self: start; }
+  .cart-row__info { grid-area: info; }
+  .cart-row__qty { grid-area: qty; justify-self: start; }
+  .cart-row__total { grid-area: total; justify-self: end; }
+  .cart-row__remove { grid-area: remove; width: 32px; height: 32px; align-self: start; justify-self: end; }
+  .cart-totals { max-width: none; }
+  .cart-page__title { font-size: 1.7rem; }
+}

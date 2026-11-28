@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useConfig } from "@/lib/use-config";
+import { useCart } from "@/components/CartProvider";
 
 interface Category {
   id: number;
@@ -13,6 +14,7 @@ interface Category {
 
 export default function Header() {
   const config = useConfig();
+  const cart = useCart();
   const [categories, setCategories] = useState<Category[]>([]);
   const [showModal, setShowModal] = useState(false);
   const [showOverflow, setShowOverflow] = useState(false);
@@ -83,6 +85,14 @@ export default function Header() {
               onKeyDown={(e) => { if (e.key === "Enter") handleSearchSubmit(); if (e.key === "Escape") { setSearchOpen(false); setSearchQuery(""); } }}
               onBlur={() => { if (!searchQuery) setSearchOpen(false); }} />
           </div>
+          <a
+            href="/cos"
+            className="site-cart"
+            aria-label={cart.count > 0 ? `Coșul de cumpărături: ${cart.count} ${cart.count === 1 ? "produs" : "produse"}` : "Coșul de cumpărături"}
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+            {cart.hydrated && cart.count > 0 && <span className="site-cart__count">{cart.count > 99 ? "99+" : cart.count}</span>}
+          </a>
           {/* Pe mobil (<768px) linkurile stau intr-un meniu restrans: intinse pe un
               rand ieseau din ecran langa logo si cautare. Vezi .site-menu-btn in CSS. */}
           <button

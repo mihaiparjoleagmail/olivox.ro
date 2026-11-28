@@ -26,6 +26,8 @@ export interface Order {
   county?: string;
   localitate?: string;
   strada?: string;
+  /** Produsele comenzii din cos (scripts/sql/add-order-items.sql); lipseste la comenzile vechi. */
+  items?: unknown[];
   created_at: string;
 }
 
@@ -34,12 +36,13 @@ export interface Order {
  * Daca insertul pica pentru ca una lipseste, o scoatem si reincercam, ca sa nu
  * pierdem comanda din cauza schemei.
  */
-const PENDING_MIGRATION_COLUMNS = ["shipping_cost", "birth_date", "postal_code"] as const;
+const PENDING_MIGRATION_COLUMNS = ["shipping_cost", "birth_date", "postal_code", "items"] as const;
 
 const MIGRATION_HINT: Record<string, string> = {
   shipping_cost: "scripts/sql/add-shipping-cost.sql",
   birth_date: "scripts/sql/add-birthdate-postalcode.sql",
   postal_code: "scripts/sql/add-birthdate-postalcode.sql",
+  items: "scripts/sql/add-order-items.sql",
 };
 
 export async function createOrder(order: {
@@ -63,6 +66,7 @@ export async function createOrder(order: {
   county?: string;
   localitate?: string;
   strada?: string;
+  items?: unknown[];
 }): Promise<Order> {
   let payload: Record<string, unknown> = { ...order, status: "in procesare" };
   const dropped = new Set<string>();

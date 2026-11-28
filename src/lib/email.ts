@@ -4,7 +4,44 @@ import { getSiteConfig } from "./site-config";
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const resend = new Resend(RESEND_API_KEY);
 
+/** Un produs dintr-o comanda din cos, cu pretul recalculat pe server. */
+export interface OrderEmailItem {
+  product_id: number;
+  product_name: string;
+  product_slug: string;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+  image_url?: string;
+  page_path?: string;
+}
+
+function esc(v: unknown): string {
+  return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/** Randurile cu produse: lista din cos, altfel produsul unic + cantitatea. */
+function produseRows(data: OrderEmailData): string {
+  if (data.items && data.items.length > 0) {
+    const randuri = data.items
+      .map(
+        (it) =>
+          `<tr><td style="font-weight:400;color:#1a1a2e">${esc(it.product_name)}</td><td style="text-align:right;white-space:nowrap">${it.quantity} × ${it.unit_price} = <strong>${it.line_total} RON</strong></td></tr>`
+      )
+      .join("");
+    return `<tr><td colspan="2" style="font-weight:700;color:#374151;padding-top:4px">Produse (${data.items.length})</td></tr>${randuri}${
+      data.products_value ? `<tr><td>Total produse</td><td>${data.products_value} RON</td></tr>` : ""
+    }`;
+  }
+  return `<tr><td>Produs</td><td>${esc(data.product_name || "—")}</td></tr>
+        <tr><td>Cantitate</td><td>${data.quantity || 1}</td></tr>`;
+}
+
 interface OrderEmailData {
+  /** Produsele din cos; lipseste la comenzile de un singur produs. */
+  items?: OrderEmailItem[];
+  /** Valoarea produselor, fara transport. */
+  products_value?: number;
   product_name?: string;
   quantity?: number;
   customer_name: string;
@@ -53,9 +90,8 @@ export async function sendOrderEmail(data: OrderEmailData) {
     </div>
     <div class="body">
       <table>
-        <tr><td>Produs</td><td>${data.product_name || "—"}</td></tr>
-        <tr><td>Cantitate</td><td>${data.quantity || 1}</td></tr>
-        ${data.shipping_cost ? `<tr><td>${config.shippingLabel}</td><td>${data.shipping_cost} RON</td></tr>` : ""}
+        ${produseRows(data)}
+        <tr><td>${config.shippingLabel}</td><td>${data.shipping_cost ? `${data.shipping_cost} RON` : "Gratuit"}</td></tr>
         ${data.order_value ? `<tr><td>Valoare</td><td>${data.order_value} RON${data.shipping_cost ? " (transport inclus)" : ""}</td></tr>` : ""}
         <tr><td>Nume</td><td>${data.customer_name}</td></tr>
         <tr><td>Telefon</td><td>${data.customer_phone}</td></tr>
@@ -117,9 +153,8 @@ export async function sendClientEmail(data: OrderEmailData) {
       <p style="font-size:14px;color:#374151;margin-bottom:20px">Multumim pentru comanda! Am primit-o si o vom procesa in cel mai scurt timp posibil.</p>
       <table>
         <tr><td>Comanda</td><td>#${data.order_id}</td></tr>
-        <tr><td>Produs</td><td>${data.product_name || "—"}</td></tr>
-        <tr><td>Cantitate</td><td>${data.quantity || 1}</td></tr>
-        ${data.shipping_cost ? `<tr><td>${config.shippingLabel}</td><td>${data.shipping_cost} RON</td></tr>` : ""}
+        ${produseRows(data)}
+        <tr><td>${config.shippingLabel}</td><td>${data.shipping_cost ? `${data.shipping_cost} RON` : "Gratuit"}</td></tr>
         ${data.order_value ? `<tr><td>Total de plata</td><td><strong>${data.order_value} RON</strong></td></tr>` : ""}
         <tr><td>Livrare la</td><td>${data.address}${data.postal_code ? `, cod postal ${data.postal_code}` : ""}</td></tr>
       </table>

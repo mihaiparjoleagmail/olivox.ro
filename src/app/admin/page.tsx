@@ -52,6 +52,8 @@ interface Order {
   fgo_numar?: string;
   fgo_link?: string;
   custom_field_values?: Record<string, CustomFieldValue>;
+  /** Comanda din cos: toate produsele (coloana `items`, scripts/sql/add-order-items.sql). */
+  items?: Array<{ product_id: number; product_name: string; product_slug?: string; quantity: number; unit_price: number; line_total: number; image_url?: string; page_path?: string }> | null;
   order_value?: number;
   shipping_cost?: number;
   locker_id?: number | null;
@@ -3053,8 +3055,21 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
             );
           })()}
           {order.postal_code && <tr><td>Cod postal</td><td>{order.postal_code}</td></tr>}
+          {Array.isArray(order.items) && order.items.length > 0 && (
+            <tr><td>Produse ({order.items.length})</td><td>
+              {order.items.map((it, i) => (
+                <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", padding: "3px 0" }}>
+                  {it.image_url && <img src={it.image_url} alt="" width={28} height={28} style={{ objectFit: "contain", flexShrink: 0 }} loading="lazy" />}
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    {it.page_path ? <a href={it.page_path} target="_blank" rel="noopener" style={{ color: "var(--color-primary)" }}>{it.product_name}</a> : it.product_name}
+                  </span>
+                  <span style={{ whiteSpace: "nowrap" }}>{it.quantity} × {it.unit_price} = <strong>{it.line_total} RON</strong></span>
+                </div>
+              ))}
+            </td></tr>
+          )}
           <tr><td>Valoare</td><td><strong style={{ color: "var(--color-accent)" }}>{order.order_value || 0} RON</strong>{order.shipping_cost ? <span style={{ color: "var(--color-text-muted)", fontSize: "0.75rem" }}> (din care {order.shipping_cost} RON transport)</span> : null}</td></tr>
-          {order.observations && <tr><td>Obs</td><td>{order.observations}</td></tr>}
+          {order.observations && <tr><td>Obs</td><td style={{ whiteSpace: "pre-line" }}>{order.observations}</td></tr>}
           {order.custom_field_values && Object.entries(order.custom_field_values).map(([key, cf]) => (
             <tr key={key}><td>{cf.label}</td><td>
               {cf.type === "checkbox" ? (cf.value ? "Da" : "Nu") :

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { sendOrderEmail, sendClientEmail } from "@/lib/email";
+import { sendOrderEmail, sendClientEmail, type OrderEmailItem } from "@/lib/email";
 import { getSiteConfig, resolveShippingCost } from "@/lib/site-config";
-import { normalizeQuantity, recalcProductsValue } from "@/lib/order-pricing";
+import { normalizeQuantity, recalcCart, recalcProductsValue, TOLERANTA_RON } from "@/lib/order-pricing";
 
 /** Acceptam doar dd.mm.yyyy si verificam ca e o data reala (nu 31.02.1990). */
 function isValidBirthDate(value: string): boolean {
@@ -14,6 +14,16 @@ function isValidBirthDate(value: string): boolean {
   if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return false;
   const now = new Date();
   return d <= now && year >= 1900;
+}
+
+/** Sursa comenzii vine din browser ca obiect ({label,...}) sau text. */
+function orderSource(raw: unknown): string {
+  if (typeof raw === "string") return raw.slice(0, 200);
+  if (raw && typeof raw === "object") {
+    const s = raw as Record<string, unknown>;
+    return String(s.label || s.source || "").slice(0, 200);
+  }
+  return "";
 }
 
 export async function POST(request: Request) {
@@ -44,38 +54,104 @@ export async function POST(request: Request) {
       );
     }
 
-    // Valoarea produselor SI transportul se recalculeaza aici: pretul din baza
-    // de date x cantitatea (@/lib/order-pricing), transportul din setari.
-    // Sumele trimise de browser raman doar fallback, daca produsul nu se gaseste.
     const config = await getSiteConfig();
-    const quantity = normalizeQuantity(body.quantity);
-    const server = await recalcProductsValue(body.product_id, quantity);
-    const clientProductsValue = Number(body.products_value) || 0;
-    if (server && Math.abs(server.productsValue - clientProductsValue) > 1) {
-      console.warn(
-        `Comanda: valoarea trimisa (${clientProductsValue}) difera de cea din baza (${server.productsValue}) pentru produsul ${body.product_id} x${quantity} — se foloseste cea din baza.`
-      );
+    const isCart = Array.isArray(body.items);
+
+    let productId: number | null = null;
+    let productName = "";
+    let productSlug = "";
+    let quantity = 1;
+    let productsValue = 0;
+    let shippingCost = 0;
+    let orderValue = 0;
+    let observations = String(body.observations || "").slice(0, 2000);
+    let items: OrderEmailItem[] = [];
+
+    if (isCart) {
+      // Comanda din cos (/cos): fiecare pret din DB x cantitate, transportul o
+      // singura data pe valoarea intregului cos (lib/cart.ts computeCartTotals —
+      // aceeasi functie ca in browser). Daca suma trimisa difera, refuzam cu 409
+      // si trimitem preturile corecte, ca browserul sa-si actualizeze cosul.
+      const r = await recalcCart(body.items, config);
+      if (!r.ok) {
+        return NextResponse.json({ error: r.error, missing: r.missing || [] }, { status: 409 });
+      }
+      const { lines, totals } = r;
+      if (Math.abs(totals.total - (Number(body.order_value) || 0)) > TOLERANTA_RON) {
+        console.warn("Total cos respins", { trimis: body.order_value, calculat: totals.total });
+        return NextResponse.json(
+          {
+            error: `Prețurile din coș s-au actualizat. Totalul corect este ${totals.total} RON — verifică și apasă din nou „Plasează comanda”.`,
+            expected: {
+              total: totals.total,
+              products_total: totals.productsTotal,
+              shipping: totals.shipping,
+              unit_prices: Object.fromEntries(lines.map((l) => [String(l.product_id), l.unit_price])),
+            },
+          },
+          { status: 409 }
+        );
+      }
+      const first = lines[0];
+      const n = lines.length;
+      productId = first.product_id;
+      productSlug = first.product_slug;
+      productName = n > 1 ? `${first.product_name} (+${n - 1} ${n - 1 === 1 ? "produs" : "produse"})` : first.product_name;
+      quantity = first.quantity;
+      productsValue = totals.productsTotal;
+      shippingCost = totals.shipping;
+      orderValue = totals.total;
+      items = lines.map((l) => ({
+        product_id: l.product_id,
+        product_name: l.product_name,
+        product_slug: l.product_slug,
+        quantity: l.quantity,
+        unit_price: l.unit_price,
+        line_total: l.line_total,
+        image_url: l.image_url,
+        page_path: l.page_path,
+      }));
+      // Lista completa si in observatii: se vede in admin / email / AWB chiar
+      // daca coloana `items` nu exista inca (scripts/sql/add-order-items.sql).
+      if (n > 1) {
+        const lista = items.map((it, i) => `${i + 1}. ${it.product_name} × ${it.quantity} — ${it.line_total} RON`).join("\n");
+        observations = [`COMANDĂ CU ${n} PRODUSE:\n${lista}`, observations.trim()].filter(Boolean).join("\n");
+      }
+    } else {
+      // Formularul vechi, de un singur produs (pagini ramase in cache).
+      quantity = normalizeQuantity(body.quantity);
+      const server = await recalcProductsValue(body.product_id, quantity);
+      const clientProductsValue = Number(body.products_value) || 0;
+      if (server && Math.abs(server.productsValue - clientProductsValue) > TOLERANTA_RON) {
+        console.warn(
+          `Comanda: valoarea trimisa (${clientProductsValue}) difera de cea din baza (${server.productsValue}) pentru produsul ${body.product_id} x${quantity} — se foloseste cea din baza.`
+        );
+      }
+      productId = Number(body.product_id) || null;
+      productName = server?.name || body.product_name || "";
+      productSlug = server?.slug || body.product_slug || "";
+      productsValue = server ? server.productsValue : clientProductsValue;
+      shippingCost = resolveShippingCost(productsValue, config);
+      orderValue = productsValue > 0 ? productsValue + shippingCost : Number(body.order_value) || 0;
+      if (productsValue <= 0) shippingCost = Number(body.shipping_cost) || 0;
     }
-    const productsValue = server ? server.productsValue : clientProductsValue;
-    const shippingCost = resolveShippingCost(productsValue, config);
-    const orderValue = productsValue > 0 ? productsValue + shippingCost : Number(body.order_value) || 0;
 
     const { createOrder } = await import("@/lib/db");
     const order = await createOrder({
-      product_id: body.product_id || null,
-      product_name: server?.name || body.product_name || "",
-      product_slug: server?.slug || body.product_slug || "",
+      product_id: productId,
+      product_name: productName,
+      product_slug: productSlug,
       quantity,
       customer_name,
       customer_phone,
       customer_email: body.customer_email || "",
       address,
-      observations: body.observations || "",
+      observations,
       order_value: orderValue,
-      shipping_cost: productsValue > 0 ? shippingCost : Number(body.shipping_cost) || 0,
+      shipping_cost: shippingCost,
       shipping_method: body.shipping_method || "",
       locker_id: body.locker_id || null,
-      order_source: body.order_source || "",
+      order_source: orderSource(body.order_source),
       custom_field_values: body.custom_field_values || {},
       birth_date: birthDate,
       postal_code: postalCode,
@@ -83,15 +159,24 @@ export async function POST(request: Request) {
       county: String(body.county || "").trim(),
       localitate: String(body.localitate || "").trim(),
       strada: String(body.strada || "").trim(),
+      ...(isCart ? { items } : {}),
     });
 
     const emailErrors: string[] = [];
     // Emailurile arata cifrele salvate in comanda, nu ce a trimis clientul.
     const emailData = {
-      ...body,
+      customer_name,
+      customer_phone,
+      customer_email: body.customer_email || "",
+      address,
+      birth_date: birthDate,
+      postal_code: postalCode,
+      observations: String(body.observations || ""),
       order_id: order.id,
       product_name: order.product_name,
       quantity: order.quantity,
+      items: isCart ? items : undefined,
+      products_value: productsValue,
       order_value: order.order_value,
       shipping_cost: order.shipping_cost,
     };
@@ -113,7 +198,12 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { ...order, email_errors: emailErrors.length > 0 ? emailErrors : undefined },
+      {
+        ...order,
+        items: isCart ? items : undefined,
+        products_value: productsValue,
+        email_errors: emailErrors.length > 0 ? emailErrors : undefined,
+      },
       { status: 201 }
     );
   } catch (error) {

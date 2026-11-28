@@ -8,6 +8,7 @@ const KNOWN_PREFIXES = [
   "/articole",
   "/categorii",
   "/cautare",
+  "/cos",
   "/contact",
   "/admin",
   "/api",

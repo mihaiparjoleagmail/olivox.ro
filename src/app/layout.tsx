@@ -7,6 +7,7 @@ import ConsentBanner from "@/components/ConsentBanner";
 import AnalyticsLoader from "@/components/AnalyticsLoader";
 import AnnouncementBar from "@/components/AnnouncementBar";
 import FloatingContact from "@/components/FloatingContact";
+import { CartProvider } from "@/components/CartProvider";
 import { DEFAULT_CONFIG } from "@/lib/site-config";
 
 export const viewport: Viewport = {
@@ -103,7 +104,9 @@ export default function RootLayout({
       <body>
         <a href="#main" className="skip-link">Sari la continut</a>
         <AnnouncementBar />
-        <main id="main">{children}</main>
+        <CartProvider>
+          <main id="main">{children}</main>
+        </CartProvider>
         <FloatingContact />
         <ConsentBanner />
         <Suspense fallback={null}>

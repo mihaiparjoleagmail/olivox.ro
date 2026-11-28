@@ -127,6 +127,8 @@ export default async function ProductPage({ params }: Props) {
           price,
           currency,
           inStock,
+          image,
+          pagePath: `/produse/${categorySlug}/${product.slug}`,
         }}
         shippingCost={shippingCost}
         shippingTiers={shippingTiers}
