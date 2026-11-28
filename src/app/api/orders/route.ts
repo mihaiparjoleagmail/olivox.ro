@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sendOrderEmail, sendClientEmail } from "@/lib/email";
 import { getSiteConfig, resolveShippingCost } from "@/lib/site-config";
+import { normalizeQuantity, recalcProductsValue } from "@/lib/order-pricing";
 
 /** Acceptam doar dd.mm.yyyy si verificam ca e o data reala (nu 31.02.1990). */
 function isValidBirthDate(value: string): boolean {
@@ -43,19 +44,28 @@ export async function POST(request: Request) {
       );
     }
 
-    // Transportul se recalculeaza aici, din setari — valoarea trimisa de client
-    // e doar informativa si nu poate modifica totalul comenzii.
+    // Valoarea produselor SI transportul se recalculeaza aici: pretul din baza
+    // de date x cantitatea (@/lib/order-pricing), transportul din setari.
+    // Sumele trimise de browser raman doar fallback, daca produsul nu se gaseste.
     const config = await getSiteConfig();
-    const productsValue = Number(body.products_value) || 0;
+    const quantity = normalizeQuantity(body.quantity);
+    const server = await recalcProductsValue(body.product_id, quantity);
+    const clientProductsValue = Number(body.products_value) || 0;
+    if (server && Math.abs(server.productsValue - clientProductsValue) > 1) {
+      console.warn(
+        `Comanda: valoarea trimisa (${clientProductsValue}) difera de cea din baza (${server.productsValue}) pentru produsul ${body.product_id} x${quantity} — se foloseste cea din baza.`
+      );
+    }
+    const productsValue = server ? server.productsValue : clientProductsValue;
     const shippingCost = resolveShippingCost(productsValue, config);
     const orderValue = productsValue > 0 ? productsValue + shippingCost : Number(body.order_value) || 0;
 
     const { createOrder } = await import("@/lib/db");
     const order = await createOrder({
       product_id: body.product_id || null,
-      product_name: body.product_name || "",
-      product_slug: body.product_slug || "",
-      quantity: body.quantity || 1,
+      product_name: server?.name || body.product_name || "",
+      product_slug: server?.slug || body.product_slug || "",
+      quantity,
       customer_name,
       customer_phone,
       customer_email: body.customer_email || "",
@@ -80,6 +90,8 @@ export async function POST(request: Request) {
     const emailData = {
       ...body,
       order_id: order.id,
+      product_name: order.product_name,
+      quantity: order.quantity,
       order_value: order.order_value,
       shipping_cost: order.shipping_cost,
     };
