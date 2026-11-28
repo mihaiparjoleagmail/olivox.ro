@@ -30,6 +30,8 @@ interface Order {
   customer_name: string;
   customer_phone: string;
   customer_email: string;
+  /** Comanda venita prin magazinul unui distribuitor (ana.olivox.ro). */
+  distributor_id?: number | null;
   /** dd.mm.yyyy */
   birth_date?: string;
   postal_code?: string;
@@ -293,6 +295,16 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
+  // distribuitorii, ca sa afisam numele sub comenzile venite prin magazinele lor
+  const [distNames, setDistNames] = useState<Map<number, { name: string; slug: string | null }>>(new Map());
+  const [filterDist, setFilterDist] = useState("");
+  useEffect(() => {
+    fetch("/api/admin/distributors", { headers: { Authorization: auth } })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (Array.isArray(d)) setDistNames(new Map(d.map((x: { id: number; name: string; display_name?: string | null; slug: string | null }) => [x.id, { name: x.display_name || x.name, slug: x.slug }]))); })
+      .catch(() => {});
+  }, [auth]);
+  const distLabel = (o: { distributor_id?: number | null }) => (o.distributor_id ? distNames.get(o.distributor_id)?.name || `distribuitor #${o.distributor_id}` : "");
   const [sortBy, setSortBy] = useState<"date" | "id">("date");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
@@ -366,9 +378,11 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
   // Filter + search
   const filtered = orders.filter((o) => {
     if (filterStatus && o.status !== filterStatus) return false;
+    if (filterDist === "direct" && o.distributor_id) return false;
+    if (filterDist && filterDist !== "direct" && String(o.distributor_id || "") !== filterDist) return false;
     if (!search) return true;
     const q = search.toLowerCase();
-    const all = `${o.id} ${o.customer_name} ${o.customer_phone} ${o.customer_email} ${o.product_name || ""} ${o.address} ${o.awb_number || ""} ${o.observations}`.toLowerCase();
+    const all = `${o.id} ${o.customer_name} ${o.customer_phone} ${o.customer_email} ${o.product_name || ""} ${o.address} ${o.awb_number || ""} ${o.observations} ${distLabel(o)}`.toLowerCase();
     return all.includes(q);
   });
 
@@ -400,7 +414,7 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
       <div className="ot-page">
         <div className="ot-page__header">
           <button className="admin-back-btn" onClick={() => window.close()}>← Inchide</button>
-          <h2>Comanda #{order.id} — {order.customer_name} — {new Date(order.created_at).toLocaleDateString("ro-RO")} {new Date(order.created_at).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })}</h2>
+          <h2>Comanda #{order.id} — {order.customer_name} — {new Date(order.created_at).toLocaleDateString("ro-RO")} {new Date(order.created_at).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })}{order.distributor_id ? <span style={{ color: "#b8873a", fontSize: "0.8em" }}> — ★ prin {distLabel(order)}</span> : null}</h2>
           <div className="ot-page__header-right">
             <div className="admin-status-btns admin-status-btns--header">
               {STATUSES.map((s) => (
@@ -499,6 +513,15 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
             if (c === 0) return null;
             return <button key={s} className={`ot-sf ${filterStatus === s ? "ot-sf--active" : ""}`} style={filterStatus === s ? { background: STATUS_COLORS[s], color: "#fff" } : {}} onClick={() => { setFilterStatus(s); setPage(1); }}>{s} ({c})</button>;
           })}
+          {distNames.size > 0 && (
+            <select className="ot-sf" value={filterDist} onChange={(e) => { setFilterDist(e.target.value); setPage(1); }} title="Filtru distribuitor" style={{ marginLeft: 8 }}>
+              <option value="">★ Toți distribuitorii</option>
+              <option value="direct">Doar olivox.ro (direct)</option>
+              {[...distNames.entries()].filter(([id]) => orders.some((o) => o.distributor_id === id)).map(([id, d]) => (
+                <option key={id} value={id}>★ {d.name} ({orders.filter((o) => o.distributor_id === id).length})</option>
+              ))}
+            </select>
+          )}
           <button className="ot-sf" onClick={refreshCourierStatus} disabled={refreshingCourier} title="Refresh status curieri" style={{ marginLeft: 8, fontSize: "0.85rem", opacity: refreshingCourier ? 0.5 : 1 }}>{refreshingCourier ? "..." : "↻"}</button>
         </div>
       </div>
@@ -536,6 +559,7 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
                         <strong>#{order.id}</strong>
                         <span>{order.customer_name}</span>
                         <span>{order.customer_phone}</span>
+                        {order.distributor_id ? <span style={{ color: "#b8873a", fontWeight: 700, fontSize: "0.72rem" }}>★ {distLabel(order)}</span> : null}
                       </td>
                       <td className="ot-date">
                         <span>{formatShortDate(order.created_at)}</span>
@@ -587,7 +611,7 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
               <div className="ot-modal-overlay" onClick={() => setExpandedId(null)}>
                 <div className="ot-modal" onClick={(e) => e.stopPropagation()}>
                   <div className="ot-modal__header">
-                    <h2>Comanda #{order.id} — {order.customer_name} — {new Date(order.created_at).toLocaleDateString("ro-RO")} {new Date(order.created_at).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })}</h2>
+                    <h2>Comanda #{order.id} — {order.customer_name} — {new Date(order.created_at).toLocaleDateString("ro-RO")} {new Date(order.created_at).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })}{order.distributor_id ? <span style={{ color: "#b8873a", fontSize: "0.8em" }}> — ★ prin {distLabel(order)}</span> : null}</h2>
                     <div className="ot-modal__header-right">
                       <div className="admin-status-btns admin-status-btns--header">
                         {STATUSES.map((s) => (

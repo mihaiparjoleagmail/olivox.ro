@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sendOrderEmail, sendClientEmail, type OrderEmailItem } from "@/lib/email";
 import { getSiteConfig, resolveShippingCost } from "@/lib/site-config";
+import { distributorForRequest, sendDistributorOrderEmail } from "@/lib/distributors-server";
 import { normalizeQuantity, recalcCart, recalcProductsValue, TOLERANTA_RON } from "@/lib/order-pricing";
 
 /** Acceptam doar dd.mm.yyyy si verificam ca e o data reala (nu 31.02.1990). */
@@ -136,6 +137,9 @@ export async function POST(request: Request) {
       if (productsValue <= 0) shippingCost = Number(body.shipping_cost) || 0;
     }
 
+    // Comanda venita prin magazinul unui distribuitor (subdomeniu sau linkul lui, 30 de zile).
+    const distributor = await distributorForRequest(request).catch(() => null);
+
     const { createOrder } = await import("@/lib/db");
     const order = await createOrder({
       product_id: productId,
@@ -160,6 +164,7 @@ export async function POST(request: Request) {
       localitate: String(body.localitate || "").trim(),
       strada: String(body.strada || "").trim(),
       ...(isCart ? { items } : {}),
+      ...(distributor ? { distributor_id: distributor.id } : {}),
     });
 
     const emailErrors: string[] = [];
@@ -179,6 +184,7 @@ export async function POST(request: Request) {
       products_value: productsValue,
       order_value: order.order_value,
       shipping_cost: order.shipping_cost,
+      distributor: distributor ? { name: distributor.name, slug: distributor.slug, phone: distributor.whatsapp || distributor.phone } : undefined,
     };
 
     try {
@@ -187,6 +193,21 @@ export async function POST(request: Request) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(`Admin email failed for order #${order.id}:`, msg);
       emailErrors.push(`Admin email: ${msg}`);
+    }
+
+    if (distributor) {
+      try {
+        await sendDistributorOrderEmail(distributor, {
+          ...emailData,
+          lines: isCart
+            ? items.map((it) => ({ name: it.product_name, quantity: it.quantity, total: it.line_total }))
+            : [{ name: order.product_name, quantity: order.quantity, total: productsValue || undefined }],
+        });
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        console.error(`Distributor email failed for order #${order.id}:`, msg);
+        emailErrors.push(`Distributor email: ${msg}`);
+      }
     }
 
     try {

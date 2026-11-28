@@ -16,6 +16,10 @@ export interface Distributor {
   approved_at: string | null;
   consent_at: string | null;
   source: string | null;
+  display_name?: string | null;
+  whatsapp?: string | null;
+  bio?: string | null;
+  photo_url?: string | null;
 }
 
 /** Subdomenii care nu pot fi magazine de distribuitor. */
@@ -50,3 +54,16 @@ export const isEmail = (s: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s);
 
 /** Telefon romanesc sau international, minim 9 cifre. */
 export const isPhone = (s: string) => (s.replace(/\D/g, "").length >= 9) && /^[+\d\s().-]+$/.test(s);
+
+/** Cookie (30 de zile, pe tot .olivox.ro): al carui distribuitor e vizitatorul. */
+export const REF_COOKIE = "olx_ref";
+/** Cookie-ul de sesiune al panoului de distribuitor (HttpOnly). */
+export const SESSION_COOKIE = "olx_dist";
+
+/** „ana.olivox.ro” -> „ana”; olivox.ro, www, localhost, vercel.app -> null. */
+export function slugFromHost(host: string): string | null {
+  const h = host.split(":")[0].toLowerCase();
+  const m = h.match(/^([a-z0-9-]+)\.olivox\.ro$/);
+  if (!m || m[1] === "www") return null;
+  return slugProblem(m[1]) ? null : m[1];
+}

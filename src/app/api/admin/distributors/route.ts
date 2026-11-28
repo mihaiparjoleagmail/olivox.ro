@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
 import { slugProblem, slugify } from "@/lib/distributors";
+import { sendLoginEmail, sendWelcomeEmail } from "@/lib/distributors-server";
 
 const ADMIN_USER = process.env.ADMIN_USER || "admin";
 const ADMIN_PASS = process.env.ADMIN_PASS || "olivox2026!";
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
   if (!checkAuth(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { data, error } = await supabase
     .from("distributors")
-    .select("id, created_at, name, phone, email, status, slug, snep_code, sponsor_id, notes, approved_at, consent_at, source")
+    .select("*")
     .order("created_at", { ascending: false })
     .limit(1000);
   if (error) {
@@ -37,10 +38,25 @@ export async function PATCH(request: Request) {
   const { data: cur, error: curErr } = await supabase.from("distributors").select("*").eq("id", id).single();
   if (curErr || !cur) return NextResponse.json({ error: "Distribuitorul nu exista." }, { status: 404 });
 
-  const update: Record<string, unknown> = {};
-  for (const k of ["name", "phone", "email", "snep_code", "notes"] as const) {
-    if (typeof body[k] === "string") update[k] = body[k].trim() || (k === "snep_code" || k === "notes" ? null : cur[k]);
+  // Doar retrimite linkul de intrare in panou.
+  if (body.action === "send_login") {
+    if (cur.status !== "approved") return NextResponse.json({ error: "Doar distribuitorii aprobați au panou." }, { status: 400 });
+    try {
+      await sendLoginEmail(cur);
+      return NextResponse.json({ ok: true });
+    } catch (e) {
+      return NextResponse.json({ error: `Emailul nu a plecat: ${e instanceof Error ? e.message : e}` }, { status: 500 });
+    }
   }
+
+  const update: Record<string, unknown> = {};
+  const REQUIRED = new Set(["name", "phone", "email"]);
+  for (const k of ["name", "phone", "email", "snep_code", "notes", "display_name", "whatsapp", "bio", "photo_url"] as const) {
+    if (typeof body[k] === "string") update[k] = body[k].trim() || (REQUIRED.has(k) ? cur[k] : null);
+  }
+  if (typeof update.email === "string") update.email = update.email.toLowerCase();
+  // campurile etapei 2 trimise cand coloanele inca nu exista: nu le scriem
+  if (!("display_name" in cur)) for (const k of ["display_name", "whatsapp", "bio", "photo_url"]) delete update[k];
 
   if ("sponsor_id" in body) {
     const sp = body.sponsor_id === null || body.sponsor_id === "" ? null : Number(body.sponsor_id);
@@ -84,7 +100,18 @@ export async function PATCH(request: Request) {
     }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-  return NextResponse.json(data);
+
+  // Prima aprobare: emailul de bun venit cu linkul magazinului si intrarea in panou.
+  let welcome: string | undefined;
+  if (wantStatus === "approved" && !cur.approved_at) {
+    try {
+      await sendWelcomeEmail({ id: data.id, name: data.display_name || data.name, email: data.email, slug: data.slug });
+      welcome = "sent";
+    } catch (e) {
+      welcome = `Emailul de bun venit nu a plecat: ${e instanceof Error ? e.message : e}`;
+    }
+  }
+  return NextResponse.json({ ...data, welcome });
 }
 
 export async function DELETE(request: Request) {

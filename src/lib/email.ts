@@ -56,6 +56,8 @@ interface OrderEmailData {
   order_value?: number;
   shipping_cost?: number;
   order_id: number;
+  /** Comanda venita prin magazinul unui distribuitor: el confirma si trimite linkul de plata. */
+  distributor?: { name: string; slug: string; phone: string };
 }
 
 export async function sendOrderEmail(data: OrderEmailData) {
@@ -89,6 +91,7 @@ export async function sendOrderEmail(data: OrderEmailData) {
       <a href="${String(config.domain || "").replace(/\/+$/, "")}/admin?order=${encodeURIComponent(String(data.order_id))}" title="Deschide comanda în admin" style="color:#d6e4ff;text-decoration:underline;font-size:20px;font-weight:700;font-family:'Segoe UI',Arial,sans-serif;">Comanda #${data.order_id}</a>
     </div>
     <div class="body">
+      ${data.distributor ? `<p style="margin:0 0 16px;padding:10px 14px;background:#fdf6e9;border:1px solid #e9d3a8;border-radius:8px;font-size:14px">★ Prin magazinul distribuitorului <strong>${esc(data.distributor.name)}</strong> (${esc(data.distributor.slug)}.olivox.ro) — confirmarea și linkul de plată le face distribuitorul.</p>` : ""}
       <table>
         ${produseRows(data)}
         <tr><td>${config.shippingLabel}</td><td>${data.shipping_cost ? `${data.shipping_cost} RON` : "Gratuit"}</td></tr>
@@ -110,7 +113,7 @@ export async function sendOrderEmail(data: OrderEmailData) {
   const { error } = await resend.emails.send({
     from: config.emailFrom || "Olivox <no-reply@ghidulfunerar.ro>",
     to: adminEmail,
-    subject: `Comanda #${data.order_id} — ${data.product_name || "produs Snep"}`,
+    subject: `${data.distributor ? `[${data.distributor.name}] ` : ""}Comanda #${data.order_id} — ${data.product_name || "produs Snep"}`,
     html,
   });
 
@@ -123,6 +126,8 @@ export async function sendClientEmail(data: OrderEmailData) {
     throw new Error("RESEND_API_KEY nu este configurat");
   }
   const config = await getSiteConfig();
+  // In magazinul unui distribuitor, clientul vorbeste cu distribuitorul.
+  const contactPhone = data.distributor?.phone || config.phone;
 
   const html = `
 <!DOCTYPE html>
@@ -167,8 +172,8 @@ export async function sendClientEmail(data: OrderEmailData) {
       </div>
       <p style="font-size:14px;color:#374151">
         Te vom contacta in scurt timp pentru confirmare (produse, adresa si costul total, inclusiv transportul). Poti sa ne scrii si pe
-        <a href="https://wa.me/${config.phone.replace(/^0/, "40")}" style="color:#25D366;font-weight:700">WhatsApp</a>
-        sau sa suni la <a href="tel:${config.phone}" style="color:#1a6b3a;font-weight:600">${config.phone}</a>.
+        <a href="https://wa.me/${contactPhone.replace(/\D/g, "").replace(/^0/, "40")}" style="color:#25D366;font-weight:700">WhatsApp</a>
+        sau sa suni la <a href="tel:${contactPhone}" style="color:#1a6b3a;font-weight:600">${contactPhone}</a>${data.distributor ? ` (${esc(data.distributor.name)}, distribuitorul tau Snep)` : ""}.
       </p>
     </div>
     <div class="footer">

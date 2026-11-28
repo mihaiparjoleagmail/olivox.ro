@@ -1,0 +1,201 @@
+// Partea de server a retelei de distribuitori: magazinul dupa subdomeniu /
+// cookie, sesiunile panoului (link pe email), emailurile catre distribuitor.
+// NU se importa din componente de client.
+
+import { createHash, randomBytes } from "crypto";
+import { Resend } from "resend";
+import { supabaseAdmin as supabase } from "./supabase-admin";
+import { getSiteConfig } from "./site-config";
+import { REF_COOKIE, SESSION_COOKIE, slugFromHost, type Distributor } from "./distributors";
+
+export const BASE_URL = "https://olivox.ro";
+export const storeUrl = (slug: string) => `https://${slug}.olivox.ro`;
+
+export interface StoreDistributor {
+  id: number;
+  slug: string;
+  name: string;
+  email: string;
+  phone: string;
+  whatsapp: string;
+  bio: string;
+  photo_url: string;
+}
+
+const PUBLIC_COLS = "id, slug, name, display_name, email, phone, whatsapp, bio, photo_url, status";
+
+function toStore(d: Record<string, unknown>): StoreDistributor {
+  return {
+    id: d.id as number,
+    slug: d.slug as string,
+    name: String(d.display_name || d.name || ""),
+    email: String(d.email || ""),
+    phone: String(d.phone || ""),
+    whatsapp: String(d.whatsapp || d.phone || ""),
+    bio: String(d.bio || ""),
+    photo_url: String(d.photo_url || ""),
+  };
+}
+
+/** Distribuitorul aprobat cu adresa data, sau null. Tolerant daca lipsesc coloanele etapei 2. */
+export async function getApprovedBySlug(slug: string | null | undefined): Promise<StoreDistributor | null> {
+  if (!slug || !/^[a-z0-9-]{3,30}$/.test(slug)) return null;
+  let { data, error } = await supabase.from("distributors").select(PUBLIC_COLS).eq("slug", slug).eq("status", "approved").maybeSingle();
+  if (error && /column/i.test(error.message)) {
+    ({ data, error } = await supabase.from("distributors").select("id, slug, name, email, phone, status").eq("slug", slug).eq("status", "approved").maybeSingle());
+  }
+  if (error || !data) return null;
+  return toStore(data as Record<string, unknown>);
+}
+
+function readCookie(request: Request, name: string): string {
+  const raw = request.headers.get("cookie") || "";
+  const m = raw.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+/** Distribuitorul caruia ii apartine cererea: subdomeniul are prioritate, apoi cookie-ul de 30 de zile. */
+export async function distributorForRequest(request: Request): Promise<StoreDistributor | null> {
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
+  const slug = slugFromHost(host) || readCookie(request, REF_COOKIE);
+  return getApprovedBySlug(slug);
+}
+
+// ---------- sesiuni panou ----------
+
+const hash = (t: string) => createHash("sha256").update(t).digest("hex");
+
+export async function createLoginToken(distributorId: number, hours = 24): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
+  const { error } = await supabase.from("distributor_sessions").insert({
+    token_hash: hash(token),
+    distributor_id: distributorId,
+    kind: "login",
+    expires_at: new Date(Date.now() + hours * 3600_000).toISOString(),
+  });
+  if (error) throw new Error(error.message);
+  return token;
+}
+
+/** Schimba linkul din email (o singura folosire) pe o sesiune de 30 de zile. */
+export async function exchangeLoginToken(token: string): Promise<string | null> {
+  if (!token || token.length < 20) return null;
+  const { data } = await supabase
+    .from("distributor_sessions").select("distributor_id, expires_at")
+    .eq("token_hash", hash(token)).eq("kind", "login").maybeSingle();
+  if (!data || new Date(data.expires_at).getTime() < Date.now()) return null;
+  await supabase.from("distributor_sessions").delete().eq("token_hash", hash(token));
+  const session = randomBytes(32).toString("base64url");
+  const { error } = await supabase.from("distributor_sessions").insert({
+    token_hash: hash(session),
+    distributor_id: data.distributor_id,
+    kind: "session",
+    expires_at: new Date(Date.now() + 30 * 86400_000).toISOString(),
+  });
+  if (error) return null;
+  return session;
+}
+
+/** Distribuitorul logat in panou (doar daca e inca aprobat), sau null. */
+export async function sessionDistributor(request: Request): Promise<Distributor & Record<string, unknown> | null> {
+  const token = readCookie(request, SESSION_COOKIE);
+  if (!token) return null;
+  const { data: s } = await supabase
+    .from("distributor_sessions").select("distributor_id, expires_at")
+    .eq("token_hash", hash(token)).eq("kind", "session").maybeSingle();
+  if (!s || new Date(s.expires_at).getTime() < Date.now()) return null;
+  const { data: d } = await supabase.from("distributors").select("*").eq("id", s.distributor_id).maybeSingle();
+  if (!d || d.status !== "approved") return null;
+  return d;
+}
+
+export async function deleteSession(request: Request): Promise<void> {
+  const token = readCookie(request, SESSION_COOKIE);
+  if (token) await supabase.from("distributor_sessions").delete().eq("token_hash", hash(token));
+}
+
+/** Atributele cookie-ului de sesiune: pe tot olivox.ro (si subdomenii) in productie. */
+export function sessionCookie(request: Request, value: string, maxAge: number): string {
+  const host = request.headers.get("host") || "";
+  const prod = /(^|\.)olivox\.ro$/.test(host.split(":")[0]);
+  return [
+    `${SESSION_COOKIE}=${value}`,
+    "Path=/",
+    `Max-Age=${maxAge}`,
+    "HttpOnly",
+    "SameSite=Lax",
+    ...(prod ? ["Secure", "Domain=.olivox.ro"] : []),
+  ].join("; ");
+}
+
+// ---------- emailuri ----------
+
+const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+async function send(to: string, subject: string, body: string) {
+  if (!process.env.RESEND_API_KEY) return;
+  const config = await getSiteConfig();
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const { error } = await resend.emails.send({
+    from: config.emailFrom || "Olivox <no-reply@olivox.ro>",
+    to,
+    replyTo: config.emailAdmin || undefined,
+    subject,
+    html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1e2820;line-height:1.6">${body}
+<hr style="border:none;border-top:1px solid #e2dac3;margin:24px 0"/><p style="font-size:12px;color:#6d7669">olivox.ro — rețeaua de distribuitori Snep</p></div>`,
+  });
+  if (error) throw new Error(error.message);
+}
+
+const button = (href: string, text: string) =>
+  `<p style="margin:22px 0"><a href="${href}" style="display:inline-block;padding:12px 24px;background:#2f4a36;color:#fff;text-decoration:none;border-radius:6px;font-weight:700">${text}</a></p>`;
+
+/** Email de bun venit la aprobare: linkul magazinului + intrarea in panou (link valabil 7 zile). */
+export async function sendWelcomeEmail(d: { id: number; name: string; email: string; slug: string }) {
+  const token = await createLoginToken(d.id, 24 * 7);
+  const first = d.name.split(" ")[0] || d.name;
+  await send(d.email, `Bun venit în echipa Olivox, ${first}! Magazinul tău e gata`, `
+<h2 style="color:#2f4a36;margin:0 0 12px">★ Felicitări, ${esc(first)}!</h2>
+<p>Cererea ta a fost aprobată. Magazinul tău online este:</p>
+<p style="font-size:20px;font-weight:700"><a href="${storeUrl(d.slug)}" style="color:#b8873a">${d.slug}.olivox.ro</a></p>
+<p>Trimite acest link prietenilor, clienților și urmăritorilor tăi (Facebook, Instagram, TikTok, WhatsApp). Comenzile plasate prin el îți sunt atribuite timp de 30 de zile și îți vin pe email.</p>
+<p>În panoul tău vezi comenzile, le schimbi statusul și îți completezi profilul (poză, WhatsApp, câteva cuvinte despre tine):</p>
+${button(`${BASE_URL}/panou?t=${token}`, "Intră în panoul meu")}
+<p style="font-size:13px;color:#6d7669">Linkul de mai sus e valabil 7 zile. După aceea intri oricând de pe <a href="${BASE_URL}/panou">olivox.ro/panou</a>, cu adresa ta de email.</p>
+<p style="font-size:13px;color:#6d7669">Nu vinde produsele pe eMAG, OLX sau alte marketplace-uri — regulamentul Snep nu permite.</p>`);
+}
+
+export async function sendLoginEmail(d: { id: number; name: string; email: string }) {
+  const token = await createLoginToken(d.id, 24);
+  await send(d.email, "Linkul tău de intrare în panoul Olivox", `
+<p>Salut, ${esc(d.name.split(" ")[0] || d.name)}!</p>
+<p>Apasă butonul ca să intri în panoul tău de distribuitor:</p>
+${button(`${BASE_URL}/panou?t=${token}`, "Intră în panou")}
+<p style="font-size:13px;color:#6d7669">Linkul e valabil 24 de ore și merge o singură dată. Dacă nu tu l-ai cerut, ignoră acest email.</p>`);
+}
+
+/** Comanda noua venita prin magazinul distribuitorului. */
+export async function sendDistributorOrderEmail(d: StoreDistributor, o: {
+  order_id: number; customer_name: string; customer_phone: string; customer_email?: string; address: string;
+  postal_code?: string; birth_date?: string; observations?: string; order_value?: number; shipping_cost?: number;
+  lines: { name: string; quantity: number; total?: number }[];
+}) {
+  const rows = o.lines.map((l) => `<tr><td style="padding:6px 0">${esc(l.name)}</td><td style="text-align:right;white-space:nowrap">× ${l.quantity}${l.total ? ` — ${l.total} RON` : ""}</td></tr>`).join("");
+  const wa = o.customer_phone.replace(/\D/g, "").replace(/^0/, "40");
+  await send(d.email, `Comandă nouă #${o.order_id} în magazinul tău — ${o.customer_name}`, `
+<h2 style="color:#2f4a36;margin:0 0 12px">★ Comandă nouă #${o.order_id}</h2>
+<p>Ai primit o comandă prin magazinul tău <strong>${d.slug}.olivox.ro</strong>. Contactează clientul, confirmă comanda și trimite-i linkul de plată Snep.</p>
+<table style="width:100%;border-collapse:collapse;font-size:14px">${rows}
+<tr><td style="padding:6px 0;border-top:1px solid #e2dac3">Transport</td><td style="text-align:right;border-top:1px solid #e2dac3">${o.shipping_cost ? `${o.shipping_cost} RON` : "Gratuit"}</td></tr>
+${o.order_value ? `<tr><td style="padding:6px 0"><strong>Total de plată</strong></td><td style="text-align:right"><strong>${o.order_value} RON</strong></td></tr>` : ""}
+</table>
+<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:14px">
+<tr><td style="padding:4px 0;color:#6d7669;width:110px">Client</td><td><strong>${esc(o.customer_name)}</strong></td></tr>
+<tr><td style="padding:4px 0;color:#6d7669">Telefon</td><td><a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a> · <a href="https://wa.me/${wa}">WhatsApp</a></td></tr>
+${o.customer_email ? `<tr><td style="padding:4px 0;color:#6d7669">Email</td><td>${esc(o.customer_email)}</td></tr>` : ""}
+${o.birth_date ? `<tr><td style="padding:4px 0;color:#6d7669">Data nașterii</td><td>${esc(o.birth_date)}</td></tr>` : ""}
+<tr><td style="padding:4px 0;color:#6d7669">Adresa</td><td>${esc(o.address)}${o.postal_code ? `, ${esc(o.postal_code)}` : ""}</td></tr>
+${o.observations ? `<tr><td style="padding:4px 0;color:#6d7669">Observații</td><td>${esc(o.observations)}</td></tr>` : ""}
+</table>
+${button(`${BASE_URL}/panou`, "Vezi comanda în panou")}`);
+}

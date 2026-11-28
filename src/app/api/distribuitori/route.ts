@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
 import { getSiteConfig } from "@/lib/site-config";
 import { isEmail, isPhone } from "@/lib/distributors";
+import { distributorForRequest } from "@/lib/distributors-server";
 
 // Inscriere „Devino distribuitor”: salveaza cererea (status pending) si
 // anunta proprietarul pe email. Daca tabelul nu exista inca (SQL nerulat),
@@ -58,11 +59,14 @@ export async function POST(request: Request) {
       duplicate = true;
       id = existing[0].id;
     } else if (!tableMissing) {
+      // Inscris din magazinul / linkul unui distribuitor -> propus sub el (adminul poate schimba).
+      const sponsor = await distributorForRequest(request).catch(() => null);
       const { data, error } = await supabase
         .from("distributors")
         .insert({
           name, phone, email, status: "pending",
           consent_at: new Date().toISOString(),
+          sponsor_id: sponsor?.id ?? null,
           source, ip, user_agent: request.headers.get("user-agent")?.slice(0, 300) || null,
         })
         .select("id")

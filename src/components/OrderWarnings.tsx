@@ -6,6 +6,7 @@
 // doar online, direct catre Snep; nu livram cu plata ramburs la curier.
 
 import { useEffect } from "react";
+import { useStore } from "@/lib/use-config";
 
 /** Card bancar (banda + cip), in culoarea textului — randul „Plata online cu cardul”. */
 function IconCard() {
@@ -55,6 +56,8 @@ export function WarningBelow() {
 
 /** Fereastra de multumire dupa plasarea comenzii. Se inchide cu butonul / fundalul / Esc. */
 export function ThanksModal({ onClose }: { onClose: () => void }) {
+  // In magazinul unui distribuitor semneaza el (el contacteaza clientul).
+  const store = useStore();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     const prev = document.body.style.overflow;
@@ -69,7 +72,7 @@ export function ThanksModal({ onClose }: { onClose: () => void }) {
         <h3 id="pd-thanks-title">Vă mulțumim pentru comandă!</h3>
         <p>Vă voi contacta în cel mai scurt timp pentru a vă îndruma cum să procedați cu plata <strong>ONLINE</strong>.</p>
         <p className="pd-thanks__alerta">Rețineți că nu se <strong>LIVREAZĂ PRODUSE CU PLATA RAMBURS LA CURIER</strong>.</p>
-        <p className="pd-thanks__semnatura">Mirela</p>
+        <p className="pd-thanks__semnatura">{store?.name || "Mirela"}</p>
         <button type="button" className="pd-thanks__btn" onClick={onClose} autoFocus>Am înțeles</button>
       </div>
     </div>

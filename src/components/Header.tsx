@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useConfig } from "@/lib/use-config";
+import { useConfig, useStore } from "@/lib/use-config";
 import { useCart } from "@/components/CartProvider";
 
 interface Category {
@@ -15,6 +15,8 @@ interface Category {
 export default function Header() {
   const config = useConfig();
   const cart = useCart();
+  const store = useStore();
+  const storeWa = store ? store.phone.replace(/\D/g, "").replace(/^0/, "40") : "";
   const [categories, setCategories] = useState<Category[]>([]);
   const [showModal, setShowModal] = useState(false);
   const [showOverflow, setShowOverflow] = useState(false);
@@ -59,6 +61,20 @@ export default function Header() {
 
   return (
     <>
+      {store && (
+        <div className="store-strip">
+          <div className="store-strip__inner">
+            {store.photo_url ? <img src={store.photo_url} alt="" className="store-strip__photo" width={36} height={36} /> : <span className="store-strip__photo store-strip__photo--empty" aria-hidden="true">★</span>}
+            <span className="store-strip__text">
+              <strong>{store.name}</strong>
+              <small>distribuitor independent Snep · te ajut cu comanda</small>
+            </span>
+            {storeWa && (
+              <a className="store-strip__wa" href={`https://wa.me/${storeWa}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            )}
+          </div>
+        </div>
+      )}
       <header className="site-header">
         <div className="site-header__inner">
           <a href="/" className="site-header__logo" aria-label="olivox.ro — pagina principala">

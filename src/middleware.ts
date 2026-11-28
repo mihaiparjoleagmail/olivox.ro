@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SLUG_REDIRECTS } from "@/lib/slug-redirects";
+import { REF_COOKIE, slugFromHost, slugProblem } from "@/lib/distributors";
 
 // Known routes in the new app - if a request doesn't match any of these,
 // we treat it as a legacy URL and 301 to /categorii.
@@ -19,6 +20,7 @@ const KNOWN_PREFIXES = [
   "/livrare-si-retur",
   "/despre",
   "/de-ce-snep",
+  "/panou",
   "/devino-distribuitor",
   "/ghid",
   "/brand",
@@ -45,7 +47,7 @@ const KNOWN_PREFIXES = [
 // File extensions we never redirect (static assets, images, etc.)
 const STATIC_EXT_REGEX = /\.(jpg|jpeg|png|webp|gif|svg|ico|css|js|map|woff2?|ttf|eot|xml|txt|pdf|mp4|webm|json)$/i;
 
-export async function middleware(req: NextRequest) {
+async function routeRequest(req: NextRequest): Promise<NextResponse> {
   const { pathname } = req.nextUrl;
 
   // /produs/:slug -> /produse/<category>/<slug> (dynamic DB lookup)
@@ -89,6 +91,28 @@ export async function middleware(req: NextRequest) {
 
   // Anything else = legacy URL -> 301 to /categorii
   return NextResponse.redirect(new URL("/categorii", req.url), 301);
+}
+
+// Magazinele distribuitorilor: ana.olivox.ro (sau un link olivox.ro/...?ref=ana)
+// serveste acelasi site; tinem minte 30 de zile al cui e clientul, ca o comanda
+// plasata mai tarziu sa-i fie atribuita. Subdomeniile nu se indexeaza (acelasi
+// continut ca olivox.ro; canonical-ul arata deja spre olivox.ro).
+export async function middleware(req: NextRequest) {
+  const res = await routeRequest(req);
+  const hostSlug = slugFromHost(req.headers.get("host") || "");
+  const refParam = (req.nextUrl.searchParams.get("ref") || "").toLowerCase();
+  const slug = hostSlug || (refParam && !slugProblem(refParam) ? refParam : "");
+  if (slug && req.cookies.get(REF_COOKIE)?.value !== slug) {
+    const prod = /(^|\.)olivox\.ro$/.test(req.nextUrl.hostname);
+    res.cookies.set(REF_COOKIE, slug, {
+      path: "/",
+      maxAge: 30 * 24 * 3600,
+      sameSite: "lax",
+      ...(prod ? { domain: ".olivox.ro", secure: true } : {}),
+    });
+  }
+  if (hostSlug) res.headers.set("X-Robots-Tag", "noindex, follow");
+  return res;
 }
 
 export const config = {

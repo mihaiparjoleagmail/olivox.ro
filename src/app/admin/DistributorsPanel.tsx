@@ -12,7 +12,7 @@ const STATUS_COLOR: Record<DistributorStatus, string> = { pending: "#f59e0b", ap
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("ro-RO", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
-interface Draft { name: string; phone: string; email: string; slug: string; snep_code: string; sponsor_id: string; notes: string }
+interface Draft { name: string; phone: string; email: string; slug: string; snep_code: string; sponsor_id: string; notes: string; display_name: string; whatsapp: string; bio: string; photo_url: string }
 
 export default function DistributorsPanel({ auth, onCountUpdate, focusId }: { auth: string; onCountUpdate: (n: number) => void; focusId?: number | null }) {
   const [rows, setRows] = useState<Distributor[]>([]);
@@ -63,6 +63,7 @@ export default function DistributorsPanel({ auth, onCountUpdate, focusId }: { au
       name: d.name, phone: d.phone, email: d.email,
       slug: d.slug || slugify(d.name.split(" ")[0] || d.name),
       snep_code: d.snep_code || "", sponsor_id: d.sponsor_id ? String(d.sponsor_id) : "", notes: d.notes || "",
+      display_name: d.display_name || "", whatsapp: d.whatsapp || "", bio: d.bio || "", photo_url: d.photo_url || "",
     });
   }
 
@@ -78,8 +79,32 @@ export default function DistributorsPanel({ auth, onCountUpdate, focusId }: { au
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) { setMsg({ id: d.id, text: j.error || "Eroare la salvare.", ok: false }); return; }
-    setMsg({ id: d.id, text: status === "approved" ? "Aprobat." : status === "rejected" ? "Respins." : "Salvat.", ok: true });
+    const welcome = j.welcome === "sent" ? ` Emailul de bun venit a plecat la ${d.email}.` : j.welcome ? ` ${j.welcome}` : "";
+    setMsg({ id: d.id, text: (status === "approved" ? "Aprobat." : status === "rejected" ? "Respins." : "Salvat.") + welcome, ok: !j.welcome || j.welcome === "sent" });
     await load();
+  }
+
+  async function sendLogin(d: Distributor) {
+    setBusy(true);
+    const r = await fetch("/api/admin/distributors", {
+      method: "PATCH",
+      headers: { Authorization: auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ id: d.id, action: "send_login" }),
+    });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    setMsg({ id: d.id, text: r.ok ? `Linkul de acces în panou a plecat la ${d.email}.` : j.error || "Eroare.", ok: r.ok });
+  }
+
+  async function uploadPhoto(file: File) {
+    if (!draft) return;
+    setBusy(true);
+    const fd = new FormData();
+    fd.append("file", file);
+    const r = await fetch("/api/upload", { method: "POST", body: fd });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (r.ok && j.url) setDraft({ ...draft, photo_url: j.url });
   }
 
   async function remove(d: Distributor) {
@@ -191,10 +216,23 @@ export default function DistributorsPanel({ auth, onCountUpdate, focusId }: { au
                         {approved.filter((a) => a.id !== d.id).map((a) => <option key={a.id} value={a.id}>{a.name}{a.slug ? ` (${a.slug})` : ""}</option>)}
                       </select>
                     </label>
+                    <div style={{ gridColumn: "1 / -1", fontSize: "0.78rem", fontWeight: 700, color: "var(--color-primary)", marginTop: 4 }}>Profilul magazinului (îl poate edita și distribuitorul din panou)</div>
+                    <label style={lbl}>Nume afișat în magazin<input style={inp} placeholder={draft.name} value={draft.display_name} onChange={(e) => setDraft({ ...draft, display_name: e.target.value })} /></label>
+                    <label style={lbl}>WhatsApp / telefon pentru clienți<input style={inp} placeholder={draft.phone} value={draft.whatsapp} onChange={(e) => setDraft({ ...draft, whatsapp: e.target.value })} /></label>
+                    <label style={lbl}>
+                      Poză
+                      <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                        {draft.photo_url && <img src={draft.photo_url} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />}
+                        <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); }} style={{ fontSize: "0.75rem" }} />
+                        {draft.photo_url && <button type="button" className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.72rem" }} onClick={() => setDraft({ ...draft, photo_url: "" })}>scoate</button>}
+                      </span>
+                    </label>
+                    <label style={{ ...lbl, gridColumn: "1 / -1" }}>Câteva cuvinte despre distribuitor (apar în magazin)<textarea style={{ ...inp, minHeight: 56 }} maxLength={400} value={draft.bio} onChange={(e) => setDraft({ ...draft, bio: e.target.value })} /></label>
                     <label style={{ ...lbl, gridColumn: "1 / -1" }}>Note interne<textarea style={{ ...inp, minHeight: 56 }} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} /></label>
                     <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                       {d.status !== "approved" && <button disabled={busy} className="admin-add-btn" style={{ background: "#10b981", padding: "6px 14px", fontSize: "0.8rem" }} onClick={() => save(d, "approved")}>✓ Aprobă</button>}
                       <button disabled={busy} className="admin-add-btn" style={{ padding: "6px 14px", fontSize: "0.8rem" }} onClick={() => save(d)}>Salvează</button>
+                      {d.status === "approved" && <button disabled={busy} className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.8rem" }} onClick={() => sendLogin(d)}>✉ Trimite link de acces în panou</button>}
                       {d.status !== "rejected" && <button disabled={busy} className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.8rem" }} onClick={() => save(d, "rejected")}>Respinge</button>}
                       {d.status !== "pending" && <button disabled={busy} className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.8rem" }} onClick={() => save(d, "pending")}>Înapoi la „De aprobat”</button>}
                       <button className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.8rem" }} onClick={() => { setOpenId(null); setDraft(null); }}>Închide</button>
