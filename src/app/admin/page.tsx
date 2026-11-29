@@ -3467,7 +3467,7 @@ function AbandonedCartsPanel({ auth, onCountUpdate }: { auth: string; onCountUpd
                   {f.resolved_at && <button className="admin-inline-btn admin-inline-btn--text" onClick={() => toggleResolved(f.id, true)} style={{ fontSize: "0.75rem" }}>Redeschide</button>}
                   {/* Detalii = coșul clientului pe site, cu produsele și datele precompletate (mod admin, vezi /cos). */}
                   {f.admin_link && (
-                    <a className="admin-add-btn" href={f.admin_link} target="_blank" rel="noopener" style={{ padding: "4px 10px", fontSize: "0.75rem", textDecoration: "none" }}>Detalii</a>
+                    <a className="admin-add-btn" href={f.admin_link} target="_blank" rel="noopener" style={{ padding: "4px 10px", fontSize: "0.75rem", textDecoration: "none" }}>Vezi coșul abandonat</a>
                   )}
                   <button className="admin-inline-btn admin-inline-btn--text" onClick={() => setExpandedId(isOpen ? null : f.id)} style={{ fontSize: "0.75rem" }}>{isOpen ? "Ascunde datele tehnice" : "Date tehnice"}</button>
                   {f.url && (
