@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useConfig } from "@/lib/use-config";
 import { trackEvent } from "@/lib/analytics";
 
@@ -15,8 +16,12 @@ export default function FloatingContact() {
     return () => window.removeEventListener("resize", check);
   }, []);
 
+  const pathname = usePathname() || "";
+
   const phoneRaw = (config.phone || "").replace(/\D/g, "");
   if (!phoneRaw) return null;
+  // Nu in admin si nici in panoul distribuitorului: acolo nu e un client care ne contacteaza.
+  if (/^\/(admin|panou)(\/|$)/.test(pathname)) return null;
 
   const waNumber = phoneRaw.startsWith("40")
     ? phoneRaw
