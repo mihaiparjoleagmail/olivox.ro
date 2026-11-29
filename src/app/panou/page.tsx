@@ -8,6 +8,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import PanelOrders from "./PanelOrders";
 import PanelAbandoned from "./PanelAbandoned";
+import PanelStats from "./PanelStats";
 
 interface Me {
   id: number; name: string; email: string; phone: string; slug: string; snep_code: string | null; store_url: string;
@@ -17,7 +18,7 @@ interface Me {
 }
 
 
-type Tab = "comenzi" | "abandonate" | "link" | "profil" | "echipa";
+type Tab = "comenzi" | "abandonate" | "link" | "statistici" | "profil" | "echipa";
 
 
 export default function PanouPage() {
@@ -79,7 +80,7 @@ export default function PanouPage() {
               <button type="button" className="panou__logout" onClick={logout}>Ieși</button>
             </div>
             <nav className="panou__tabs" aria-label="Secțiuni panou">
-              {([["comenzi", "Comenzi"], ["abandonate", "Coșuri abandonate"], ["link", "Linkul meu"], ["profil", "Profil"], ["echipa", `Echipa (${me.team.length})`]] as [Tab, string][]).map(([k, l]) => (
+              {([["comenzi", "Comenzi"], ["abandonate", "Coșuri abandonate"], ["link", "Linkul meu"], ["statistici", "Statistici"], ["profil", "Profil"], ["echipa", `Echipa (${me.team.length})`]] as [Tab, string][]).map(([k, l]) => (
                 <button key={k} type="button" className={`panou__tab${tab === k ? " panou__tab--on" : ""}`} onClick={() => setTab(k)}>
                   {l}
                   {k === "abandonate" && abandonedCount > 0 && <span className="panou__tab-badge">{abandonedCount}</span>}
@@ -89,6 +90,7 @@ export default function PanouPage() {
             {tab === "comenzi" && <PanelOrders storeUrl={me.store_url} />}
             {tab === "abandonate" && <PanelAbandoned storeUrl={me.store_url} onCount={setAbandonedCount} />}
             {tab === "link" && <ShareLink me={me} />}
+            {tab === "statistici" && <PanelStats />}
             {tab === "profil" && <Profile me={me} onSaved={loadMe} />}
             {tab === "echipa" && <Team me={me} />}
           </>

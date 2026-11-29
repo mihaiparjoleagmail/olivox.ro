@@ -42,6 +42,8 @@ interface Order {
   observations: string;
   status: string;
   awb_number?: string;
+  /** Observatiile distribuitorului (din panoul lui), pe comenzile din magazinul lui. */
+  distributor_notes?: string | null;
   awb_status?: string;
   fan_awb?: string;
   fan_status?: string;
@@ -3147,6 +3149,7 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
           )}
           <tr><td>Valoare</td><td><strong style={{ color: "var(--color-accent)" }}>{order.order_value || 0} RON</strong>{order.shipping_cost ? <span style={{ color: "var(--color-text-muted)", fontSize: "0.75rem" }}> (din care {order.shipping_cost} RON transport)</span> : null}</td></tr>
           {order.observations && <tr><td>Obs</td><td style={{ whiteSpace: "pre-line" }}>{order.observations}</td></tr>}
+          {order.distributor_notes && <tr><td>Obs distribuitor</td><td style={{ whiteSpace: "pre-line" }}>{order.distributor_notes}</td></tr>}
           {order.custom_field_values && Object.entries(order.custom_field_values).map(([key, cf]) => (
             <tr key={key}><td>{cf.label}</td><td>
               {cf.type === "checkbox" ? (cf.value ? "Da" : "Nu") :

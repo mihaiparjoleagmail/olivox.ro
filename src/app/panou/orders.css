@@ -523,3 +523,32 @@
 .admin-inline-btn { height: 28px; border: 1px solid var(--color-border); border-radius: 4px; background: var(--color-bg); cursor: pointer; font-size: 0.82rem; }
 .admin-add-btn { padding: 6px 14px; background: var(--color-accent); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 0.78rem; font-weight: 600; font-family: var(--font); cursor: pointer; white-space: nowrap; }
 .admin-add-btn:disabled { opacity: 0.5; }
+
+/* Observatiile distribuitorului: coloana din lista + campul din fisa comenzii. */
+.ot-notes { max-width: 220px; font-size: 0.72rem; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panou-notes { display: grid; gap: 8px; }
+.panou-notes textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1.5px solid var(--color-border); border-radius: var(--radius-sm, 8px); font: inherit; font-size: 0.85rem; resize: vertical; background: var(--color-surface); color: var(--color-text); }
+.panou-notes textarea:focus { outline: none; border-color: var(--color-accent); }
+.panou-notes--cancel textarea { border-color: #dc2626; }
+.panou-notes__hint { margin: 0; font-size: 0.8rem; color: #b91c1c; }
+.panou-notes__btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.panou-notes__btn { padding: 7px 14px; border: 1.5px solid var(--color-border); border-radius: 6px; background: var(--color-surface); color: var(--color-primary); font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+.panou-notes__btn:disabled { opacity: 0.5; cursor: default; }
+.panou-notes__btn--danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+/* Statistici (panou distribuitor) */
+.pst__cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.pst__card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm, 8px); padding: 16px 18px; display: grid; gap: 4px; align-content: start; }
+.pst__card h3 { margin: 0; font-family: var(--font); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-muted); }
+.pst__sub { margin: 0; font-size: 0.8rem; color: var(--color-text-muted); }
+.pst__value { margin: 6px 0 2px; font-size: 1.7rem; font-weight: 800; color: var(--color-primary); font-variant-numeric: lining-nums tabular-nums; }
+.pst__line { margin: 0; font-size: 0.85rem; }
+.pst__line--ok { color: #059669; }
+.pst__line--lost { color: #b91c1c; }
+.pst__title { margin: 24px 0 10px; font-family: var(--font); color: var(--color-text); }
+.pst__table td, .pst__table th { white-space: nowrap; }
+.pst__table tbody tr { cursor: default; }
+.pst__barcell { width: 30%; min-width: 80px; }
+.pst__bar { display: block; height: 8px; border-radius: 4px; background: var(--color-accent); min-width: 2px; }
+.pst__note { font-size: 0.8rem; margin-top: 12px; }
+@media (max-width: 760px) { .pst__cards { grid-template-columns: 1fr; } }

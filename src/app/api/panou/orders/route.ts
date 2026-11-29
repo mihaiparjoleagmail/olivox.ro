@@ -50,19 +50,35 @@ export async function GET(request: Request) {
     }),
     order_value: o.order_value, shipping_cost: o.shipping_cost, shipping_method: o.shipping_method,
     order_source: o.order_source,
+    distributor_notes: o.distributor_notes || "",
   })));
 }
 
+// PATCH {id, status?, notes?}: statusul si/sau observatiile distribuitorului.
+// La anulare observatia e obligatorie (de ce s-a anulat).
 export async function PATCH(request: Request) {
   const d = await sessionDistributor(request);
   if (!d) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const body = await request.json().catch(() => ({}));
   const id = Number(body?.id);
-  const status = String(body?.status || "");
-  if (!id || !ORDER_STATUSES.includes(status)) return NextResponse.json({ error: "Status invalid." }, { status: 400 });
+  if (!id) return NextResponse.json({ error: "Comandă lipsă." }, { status: 400 });
+  const update: Record<string, string | null> = {};
+  if (body?.status !== undefined) {
+    const status = String(body.status);
+    if (!ORDER_STATUSES.includes(status)) return NextResponse.json({ error: "Status invalid." }, { status: 400 });
+    update.status = status;
+  }
+  if (typeof body?.notes === "string") update.distributor_notes = body.notes.trim().slice(0, 2000) || null;
+  if (update.status === "anulata" && !update.distributor_notes) {
+    return NextResponse.json({ error: "Scrie la observații de ce se anulează comanda." }, { status: 400 });
+  }
+  if (!Object.keys(update).length) return NextResponse.json({ error: "Nimic de salvat." }, { status: 400 });
   const { data, error } = await supabase
-    .from("orders").update({ status }).eq("id", id).eq("distributor_id", d.id).select("id, status").maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    .from("orders").update(update).eq("id", id).eq("distributor_id", d.id).select("id, status, distributor_notes").maybeSingle();
+  if (error) {
+    const missing = /distributor_notes/.test(error.message);
+    return NextResponse.json({ error: missing ? "Observațiile nu sunt încă activate pe site (lipsește coloana distributor_notes)." : error.message }, { status: 500 });
+  }
   if (!data) return NextResponse.json({ error: "Comanda nu e din magazinul tău." }, { status: 404 });
   return NextResponse.json(data);
 }

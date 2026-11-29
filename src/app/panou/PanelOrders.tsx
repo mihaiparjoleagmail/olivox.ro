@@ -16,7 +16,7 @@ export interface PanelOrder {
   id: number; created_at: string; status: string; customer_name: string; customer_phone: string; customer_email: string;
   address: string; county?: string | null; localitate?: string | null; strada?: string | null; postal_code?: string;
   birth_date?: string; observations?: string; product_name: string; quantity: number; items?: PanelOrderItem[] | null;
-  order_value?: number; shipping_cost?: number; order_source?: string | null;
+  order_value?: number; shipping_cost?: number; order_source?: string | null; distributor_notes?: string;
 }
 
 export const STATUSES = ["in procesare", "finalizata", "livrat", "anulata", "retur"];
@@ -78,11 +78,14 @@ export default function PanelOrders({ storeUrl }: { storeUrl: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [openId]);
 
-  const setStatus = async (id: number, status: string) => {
+  /** Salveaza statusul si/sau observatiile; intoarce eroarea (sau "" daca a mers). */
+  const save = async (id: number, patch: { status?: string; notes?: string }): Promise<string> => {
     setErr("");
-    const r = await fetch("/api/panou/orders", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, status }) });
-    if (!r.ok) { setErr((await r.json().catch(() => ({}))).error || "Nu am putut schimba statusul."); return; }
-    setOrders((o) => (o || []).map((x) => (x.id === id ? { ...x, status } : x)));
+    const r = await fetch("/api/panou/orders", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, ...patch }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return j.error || "Nu am putut salva.";
+    setOrders((o) => (o || []).map((x) => (x.id === id ? { ...x, status: j.status ?? x.status, distributor_notes: j.distributor_notes ?? "" } : x)));
+    return "";
   };
 
   // Comenzile aceluiasi client (acelasi telefon sau email), ca in admin.
@@ -150,6 +153,7 @@ export default function PanelOrders({ storeUrl }: { storeUrl: string }) {
               <th>Total</th>
               <th>Adresa livrare</th>
               <th>Comenzi</th>
+              <th>Observații</th>
               <th>Origine</th>
             </tr>
           </thead>
@@ -183,23 +187,48 @@ export default function PanelOrders({ storeUrl }: { storeUrl: string }) {
                       </div>
                     )}
                   </td>
+                  <td className="ot-notes" title={o.distributor_notes || ""}>{o.distributor_notes || <span className="ot-muted">-</span>}</td>
                   <td className="ot-origin">{origin(o)}</td>
                 </tr>
               );
             })}
-            {!shown.length && <tr><td colSpan={6} className="ot-muted" style={{ textAlign: "center", padding: 18 }}>Nicio comandă găsită.</td></tr>}
+            {!shown.length && <tr><td colSpan={7} className="ot-muted" style={{ textAlign: "center", padding: 18 }}>Nicio comandă găsită.</td></tr>}
           </tbody>
         </table>
       </div>
 
-      {open && <OrderSheet storeUrl={storeUrl} order={open} history={historyOf(open)} onClose={() => setOpenId(null)} onOpen={setOpenId} onStatus={setStatus} />}
+      {open && <OrderSheet storeUrl={storeUrl} order={open} history={historyOf(open)} onClose={() => setOpenId(null)} onOpen={setOpenId} onSave={save} />}
     </>
   );
 }
 
-function OrderSheet({ storeUrl, order, history, onClose, onOpen, onStatus }: {
-  storeUrl: string; order: PanelOrder; history: PanelOrder[]; onClose: () => void; onOpen: (id: number) => void; onStatus: (id: number, s: string) => void;
+function OrderSheet({ storeUrl, order, history, onClose, onOpen, onSave }: {
+  storeUrl: string; order: PanelOrder; history: PanelOrder[]; onClose: () => void; onOpen: (id: number) => void;
+  onSave: (id: number, patch: { status?: string; notes?: string }) => Promise<string>;
 }) {
+  // Observatiile distribuitorului; la „Anulată” se cer intai (de ce se anuleaza).
+  const [notes, setNotes] = useState(order.distributor_notes || "");
+  const [cancelling, setCancelling] = useState(false);
+  const [noteMsg, setNoteMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setNotes(order.distributor_notes || ""); setCancelling(false); setNoteMsg(null); }, [order.id, order.distributor_notes]);
+
+  const run = async (patch: { status?: string; notes?: string }, okText: string) => {
+    setBusy(true);
+    const e = await onSave(order.id, patch);
+    setBusy(false);
+    setNoteMsg(e ? { ok: false, text: e } : { ok: true, text: okText });
+    return !e;
+  };
+  const pickStatus = (s: string) => {
+    if (s === order.status) return;
+    if (s === "anulata") { setCancelling(true); setNoteMsg(null); return; }
+    run({ status: s }, "Status schimbat.");
+  };
+  const confirmCancel = async () => {
+    if (!notes.trim()) { setNoteMsg({ ok: false, text: "Scrie la observații de ce se anulează comanda." }); return; }
+    if (await run({ status: "anulata", notes }, "Comanda a fost anulată.")) setCancelling(false);
+  };
   const a = adresaComenzii(order);
   const items = itemsOf(order);
   const first = items[0];
@@ -218,7 +247,7 @@ function OrderSheet({ storeUrl, order, history, onClose, onOpen, onStatus }: {
   const statusBtns = (cls: string) => (
     <div className={`admin-status-btns ${cls}`}>
       {STATUSES.map((s) => (
-        <button key={s} type="button" className={`admin-status-btn ${order.status === s ? "admin-status-btn--active" : ""}`} style={order.status === s ? { background: STATUS_COLOR[s], color: "#fff" } : {}} onClick={() => onStatus(order.id, s)}>{STATUS_LABEL[s]}</button>
+        <button key={s} type="button" className={`admin-status-btn ${order.status === s ? "admin-status-btn--active" : ""}`} style={order.status === s ? { background: STATUS_COLOR[s], color: "#fff" } : {}} onClick={() => pickStatus(s)}>{STATUS_LABEL[s]}</button>
       ))}
     </div>
   );
@@ -296,6 +325,22 @@ function OrderSheet({ storeUrl, order, history, onClose, onOpen, onStatus }: {
                 <a className="panou-actions__btn" href={`tel:${order.customer_phone}`}>📞 Sună: {order.customer_phone}</a>
                 {order.customer_email && <a className="panou-actions__btn" href={`mailto:${order.customer_email}?subject=${encodeURIComponent(`Comanda #${order.id}`)}`}>✉ Email: {order.customer_email}</a>}
                 <button type="button" className="panou-actions__btn" onClick={copyAddress}>{copied ? "✓ Copiat" : "⧉ Copiază datele de livrare"}</button>
+                <h3>{cancelling ? "Anulezi comanda" : "Observații"}</h3>
+                <div className={`panou-notes${cancelling ? " panou-notes--cancel" : ""}`}>
+                  {cancelling && <p className="panou-notes__hint">Scrie de ce se anulează comanda (de ex. „clientul s-a răzgândit”, „nu răspunde la telefon”), apoi confirmă.</p>}
+                  <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={cancelling ? 4 : 3} maxLength={2000} placeholder="Notițele tale despre comandă: ce ai vorbit cu clientul, când revii..." autoFocus={cancelling} />
+                  <div className="panou-notes__btns">
+                    {cancelling ? (
+                      <>
+                        <button type="button" className="panou-notes__btn panou-notes__btn--danger" disabled={busy} onClick={confirmCancel}>{busy ? "..." : "Anulează comanda"}</button>
+                        <button type="button" className="panou-notes__btn" disabled={busy} onClick={() => { setCancelling(false); setNotes(order.distributor_notes || ""); setNoteMsg(null); }}>Renunță</button>
+                      </>
+                    ) : (
+                      <button type="button" className="panou-notes__btn" disabled={busy || notes.trim() === (order.distributor_notes || "").trim()} onClick={() => run({ notes }, "Observațiile au fost salvate.")}>{busy ? "..." : "Salvează observațiile"}</button>
+                    )}
+                  </div>
+                  {noteMsg && <p className={noteMsg.ok ? "panou__ok" : "pd-form__error"} role="status" style={{ margin: 0, fontSize: "0.82rem" }}>{noteMsg.text}</p>}
+                </div>
                 <h3>Pașii comenzii</h3>
                 <ol className="panou-actions__steps">
                   <li className={order.status !== "in procesare" ? "is-done" : ""}>Confirmă cu clientul produsele, adresa și totalul.</li>
