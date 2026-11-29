@@ -197,7 +197,7 @@ export async function sendWelcomeEmail(d: { id: number; name: string; email: str
 <p style="margin:0 0 8px">Acolo apeși butonul <strong>„Vreau să mă înregistrez ca Responsabil”</strong>.</p>
 <p style="margin:0">Dacă nu reușești, facem împreună acest pas — răspunde la acest email${phone ? ` sau sună-ne la <a href="tel:${esc(phone)}" style="color:#2f4a36;font-weight:700">${esc(phone)}</a>` : " sau sună-ne"}.</p>
 </div>
-<p>Trimite acest link prietenilor, clienților și urmăritorilor tăi (Facebook, Instagram, TikTok, WhatsApp). Comenzile plasate prin el îți sunt atribuite timp de 30 de zile și îți vin pe email.</p>
+<p>Trimite acest link prietenilor, clienților și urmăritorilor tăi (Facebook, Instagram, TikTok, WhatsApp). Comenzile plasate prin el îți vin pe email.</p>
 <p>În panoul tău vezi comenzile, le schimbi statusul și îți completezi profilul (poză, WhatsApp, câteva cuvinte despre tine):</p>
 ${button(`${BASE_URL}/panou?t=${token}`, "Intră în panoul meu")}
 <p style="font-size:13px;color:#6d7669">Linkul de mai sus e valabil 7 zile. După aceea intri oricând de pe <a href="${BASE_URL}/panou">olivox.ro/panou</a>, cu adresa ta de email.</p>

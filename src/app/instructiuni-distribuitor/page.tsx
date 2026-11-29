@@ -82,7 +82,7 @@ const PHRASES: { situation: string; text: string }[] = [
 ];
 
 const SELL_MORE: { icon: string; title: string; text: string }[] = [
-  { icon: "🔗", title: "Pune linkul peste tot", text: "În bio-ul de pe Instagram și TikTok, pe Facebook la „Despre”, în statusul de WhatsApp. Fiecare comandă prin el îți este atribuită 30 de zile." },
+  { icon: "🔗", title: "Pune linkul peste tot", text: "În bio-ul de pe Instagram și TikTok, pe Facebook la „Despre”, în statusul de WhatsApp." },
   { icon: "🙋", title: "Completează-ți profilul", text: "Din panou adaugă o poză reală, numărul de WhatsApp și câteva cuvinte despre tine. Oamenii cumpără de la oameni, nu de la logo-uri." },
   { icon: "🌿", title: "Folosește tu produsele", text: "Povestește sincer experiența ta, fără exagerări. O părere reală convinge mai mult decât orice reclamă." },
   { icon: "📅", title: "Postează constant", text: "2-3 postări pe săptămână sunt mai bune decât 10 într-o zi și apoi pauză. Alternează: un produs, un sfat, o întrebare, o poveste." },

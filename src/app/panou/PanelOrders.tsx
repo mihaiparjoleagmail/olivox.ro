@@ -115,7 +115,7 @@ export default function PanelOrders({ storeUrl }: { storeUrl: string }) {
     return (
       <div className="panou__empty">
         <p><strong>Nicio comandă încă.</strong></p>
-        <p>Comenzile plasate prin magazinul tău (sau în 30 de zile după ce cineva l-a deschis) apar aici și îți vin pe email. Trimite linkul din fila „Linkul meu”.</p>
+        <p>Comenzile plasate prin magazinul tău apar aici și îți vin pe email. Trimite linkul din fila „Linkul meu”.</p>
       </div>
     );
   }
