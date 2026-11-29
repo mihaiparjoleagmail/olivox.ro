@@ -16,7 +16,6 @@ export default function Header() {
   const config = useConfig();
   const cart = useCart();
   const store = useStore();
-  const storeWa = store ? store.phone.replace(/\D/g, "").replace(/^0/, "40") : "";
   const [categories, setCategories] = useState<Category[]>([]);
   const [showModal, setShowModal] = useState(false);
   const [showOverflow, setShowOverflow] = useState(false);
@@ -71,11 +70,6 @@ export default function Header() {
                 <small>distribuitor independent Snep · te ajut cu comanda</small>
               </span>
             </div>
-            {storeWa && (
-              <a className="store-strip__wa" href={`https://wa.me/${storeWa}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-            )}
-            {/* coloana goala din dreapta: tine butonul WhatsApp exact pe centru */}
-            <span className="store-strip__spacer" aria-hidden="true" />
           </div>
         </div>
       )}
