@@ -201,6 +201,11 @@ export async function sendWelcomeEmail(d: { id: number; name: string; email: str
 <p>În panoul tău vezi comenzile, le schimbi statusul și îți completezi profilul (poză, WhatsApp, câteva cuvinte despre tine):</p>
 ${button(`${BASE_URL}/panou?t=${token}`, "Intră în panoul meu")}
 <p style="font-size:13px;color:#6d7669">Linkul de mai sus e valabil 7 zile. După aceea intri oricând de pe <a href="${BASE_URL}/panou">olivox.ro/panou</a>, cu adresa ta de email.</p>
+<div style="margin:20px 0;padding:14px 18px;border:1px solid #e2dac3;border-radius:8px;background:#f8f6f0">
+<p style="margin:0 0 6px;font-weight:700;color:#2f4a36">Intrarea în panou cu email și parolă</p>
+<p style="margin:0 0 6px">După prima intrare cu butonul de mai sus, mergi în panou la <strong>Profil → Parola de acces</strong> și setează-ți o parolă (o scrii de două ori).</p>
+<p style="margin:0">De atunci intri oricând de pe <a href="${BASE_URL}/admin" style="color:#2f4a36;font-weight:700">olivox.ro/admin</a> sau <a href="${storeUrl(d.slug)}/admin" style="color:#2f4a36;font-weight:700">${d.slug}.olivox.ro/admin</a>, cu <strong>utilizator: ${esc(d.email)}</strong> și parola ta.</p>
+</div>
 <p>Înainte de prima vânzare, citește instrucțiunile pentru distribuitori: regulile de respectat, ce faci când primești o comandă, cum vorbești cu clientul și cum vinzi mai mult.</p>
 ${button(`${BASE_URL}${GUIDE_PATH}`, "Citește instrucțiunile")}
 <p style="font-size:13px;color:#6d7669">Nu vinde produsele pe eMAG, OLX sau alte marketplace-uri — regulamentul Snep nu permite.</p>`);
