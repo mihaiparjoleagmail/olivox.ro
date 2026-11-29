@@ -193,3 +193,67 @@ export async function sendClientEmail(data: OrderEmailData) {
 
   if (error) throw error;
 }
+
+/** Emailul de recuperare a unui cos abandonat: produsele + un buton care reface cosul. Fara reducere. */
+export async function sendAbandonedCartEmail(data: {
+  customer_name: string;
+  customer_email: string;
+  items: { product_name: string; quantity: number; unit_price: number; line_total: number; image_url?: string }[];
+  products_value: number;
+  resume_url: string;
+  /** Cosul a fost lasat in magazinul unui distribuitor: el e persoana de contact. */
+  distributor?: { name: string; phone: string };
+}) {
+  if (!RESEND_API_KEY) throw new Error("RESEND_API_KEY nu este configurat");
+  const config = await getSiteConfig();
+  const contactPhone = data.distributor?.phone || config.phone;
+  const wa = contactPhone.replace(/\D/g, "").replace(/^0/, "40");
+  const prenume = esc(data.customer_name.trim().split(/\s+/)[0] || "");
+  const randuri = data.items
+    .map(
+      (it) => `<tr>
+        <td style="width:64px;padding:10px 12px 10px 0;border-bottom:1px solid #f0f0f0">${
+          it.image_url ? `<img src="${esc(it.image_url)}" alt="" width="56" height="56" style="display:block;width:56px;height:56px;object-fit:contain;border-radius:8px;background:#f9fafb">` : ""
+        }</td>
+        <td style="padding:10px 0;border-bottom:1px solid #f0f0f0;font-size:14px;color:#1a1a2e">${esc(it.product_name)}<br><span style="color:#6b7280;font-size:13px">${it.quantity} × ${it.unit_price} RON</span></td>
+        <td style="padding:10px 0;border-bottom:1px solid #f0f0f0;font-size:14px;text-align:right;white-space:nowrap"><strong>${it.line_total} RON</strong></td>
+      </tr>`
+    )
+    .join("");
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="font-family:'Segoe UI',Arial,sans-serif;background:#f4f5f7;margin:0;padding:20px">
+  <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08)">
+    <div style="background:#1a6b3a;color:#fff;padding:24px 32px"><h1 style="margin:0;font-size:20px;font-weight:700">${config.logoHtml}</h1></div>
+    <div style="padding:32px">
+      <p style="font-size:16px;margin:0 0 12px">Salut${prenume ? ` <strong>${prenume}</strong>` : ""},</p>
+      <p style="font-size:14px;color:#374151;margin:0 0 20px;line-height:1.55">Ai lăsat produsele de mai jos în coș. Le-am păstrat pentru tine: apasă butonul și comanda e gata de trimis, cu datele tale deja completate.</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:8px">${randuri}</table>
+      <p style="font-size:14px;text-align:right;margin:0 0 24px;color:#374151">Total produse: <strong>${data.products_value} RON</strong> <span style="color:#6b7280">(+ transport)</span></p>
+      <p style="text-align:center;margin:0 0 24px">
+        <a href="${esc(data.resume_url)}" style="display:inline-block;background:#1a6b3a;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 28px;border-radius:10px">Finalizează comanda</a>
+      </p>
+      <p style="font-size:13px;color:#374151;line-height:1.55;margin:0">
+        Ai o întrebare despre produse? Scrie-ne pe <a href="https://wa.me/${wa}" style="color:#25D366;font-weight:700">WhatsApp</a>
+        sau sună la <a href="tel:${esc(contactPhone)}" style="color:#1a6b3a;font-weight:600">${esc(contactPhone)}</a>${data.distributor ? ` (${esc(data.distributor.name)}, distribuitorul tău Snep)` : ""}.
+      </p>
+    </div>
+    <div style="background:#f9fafb;padding:20px 32px;text-align:center;font-size:12px;color:#9ca3af">
+      <p style="margin:0 0 4px">${config.siteName} &mdash; ${config.tagline}</p>
+      <p style="margin:0">Ai primit acest mesaj o singură dată, pentru că ai început o comandă pe site.</p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const { error } = await resend.emails.send({
+    from: config.emailFrom,
+    to: data.customer_email,
+    subject: `Produsele tale te așteaptă în coș — ${config.siteName}`,
+    html,
+  });
+  if (error) throw error;
+}

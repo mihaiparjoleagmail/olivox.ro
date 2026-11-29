@@ -90,10 +90,38 @@ export default function CosClient({
   const set = (patch: Partial<Contact>) => setContactState((c) => ({ ...c, ...patch }));
 
   // Datele de contact raman in browserul clientului: nu le retasteaza la urmatoarea comanda.
+  // Linkul de recuperare (/cos?recuperare=..., din emailul / SMS-ul de cos abandonat) reface
+  // cosul si completeaza formularul cu datele lasate atunci. Fara reducere.
+  const { clear: clearCart, add: addToCart } = cart;
   useEffect(() => {
-    setContactState(loadContact());
-    setContactLoaded(true);
-  }, []);
+    const local = loadContact();
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("recuperare");
+    if (!token) {
+      setContactState(local);
+      setContactLoaded(true);
+      return;
+    }
+    const q = new URLSearchParams({ t: token, c: params.get("c") || "" });
+    fetch(`/api/orders/recuperare?${q}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { items?: Parameters<typeof addToCart>[0][]; contact?: Partial<Contact> } | null) => {
+        if (data?.items?.length) {
+          clearCart();
+          for (const it of data.items) addToCart(it);
+        }
+        const saved = Object.fromEntries(Object.entries(data?.contact || {}).filter(([, v]) => typeof v === "string" && v));
+        setContactState({ ...local, ...saved });
+      })
+      .catch(() => setContactState(local))
+      .finally(() => {
+        setContactLoaded(true);
+        params.delete("recuperare");
+        params.delete("c");
+        const rest = params.toString();
+        window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
+      });
+  }, [clearCart, addToCart]);
   useEffect(() => {
     if (!contactLoaded) return;
     try { window.localStorage.setItem(CART_CONTACT_KEY, JSON.stringify(contact)); } catch {}
@@ -157,6 +185,11 @@ export default function CosClient({
         quantity: totals.units,
         birth_date: contact.birthDate,
         postal_code: contact.postalCode,
+        // Adresa pe bucati: linkul de recuperare (email / SMS) reface formularul complet.
+        strada: contact.strada.trim(),
+        judet_id: contact.judetId,
+        judet_name: contact.judetName,
+        localitate: contact.localitate,
         observations: observations.trim(),
         currency,
         products_total: totals.productsTotal,

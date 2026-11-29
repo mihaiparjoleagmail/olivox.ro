@@ -1,5 +1,7 @@
 {
-  "regions": ["dub1"],
+  "regions": [
+    "dub1"
+  ],
   "functions": {
     "src/app/api/admin/sync/route.ts": {
       "memory": 3009,
@@ -9,5 +11,11 @@
       "memory": 3009,
       "maxDuration": 300
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/abandoned-carts",
+      "schedule": "15 * * * *"
+    }
+  ]
 }

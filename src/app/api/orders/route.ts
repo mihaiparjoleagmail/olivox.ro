@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { sendOrderEmail, sendClientEmail, type OrderEmailItem } from "@/lib/email";
 import { getSiteConfig, resolveShippingCost } from "@/lib/site-config";
 import { distributorForRequest, sendDistributorOrderEmail } from "@/lib/distributors-server";
+import { phoneKey } from "@/lib/cart-recovery";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import { normalizeQuantity, recalcCart, recalcProductsValue, TOLERANTA_RON } from "@/lib/order-pricing";
 
 /** Acceptam doar dd.mm.yyyy si verificam ca e o data reala (nu 31.02.1990). */
@@ -166,6 +168,14 @@ export async function POST(request: Request) {
       ...(isCart ? { items } : {}),
       ...(distributor ? { distributor_id: distributor.id } : {}),
     });
+
+    // Cosul abandonat al aceluiasi client (alt dispozitiv / alta sesiune) nu mai primeste mesaje de recuperare.
+    const orderPhone = phoneKey(String(body.customer_phone || ""));
+    if (orderPhone) {
+      await supabaseAdmin.from("abandoned_carts").update({ resolved_at: new Date().toISOString() })
+        .eq("normalized_phone", orderPhone).is("resolved_at", null)
+        .then(({ error }) => { if (error) console.error("abandoned_carts resolve:", error.message); });
+    }
 
     const emailErrors: string[] = [];
     // Emailurile arata cifrele salvate in comanda, nu ce a trimis clientul.

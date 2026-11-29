@@ -1,5 +1,21 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
+import { distributorForRequest } from "@/lib/distributors-server";
+
+/**
+ * Snapshot-ul nou de la client + ce pune doar serverul: starea recuperarii (emailul / SMS-ul
+ * deja trimise nu se mai trimit inca o data) si magazinul distribuitorului.
+ */
+function mergeSnapshot(incoming: unknown, previous: unknown, distributorSlug: string | null): Record<string, unknown> {
+  const inc = incoming && typeof incoming === "object" ? { ...(incoming as Record<string, unknown>) } : {};
+  const prev = previous && typeof previous === "object" ? (previous as Record<string, unknown>) : {};
+  delete inc.recovery;
+  delete inc.distributor_slug;
+  if (prev.recovery) inc.recovery = prev.recovery;
+  const slug = distributorSlug || (typeof prev.distributor_slug === "string" ? prev.distributor_slug : null);
+  if (slug) inc.distributor_slug = slug;
+  return inc;
+}
 
 function normalizePhone(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -42,19 +58,28 @@ export async function POST(request: Request) {
       product_slug: typeof body.product_slug === "string" ? body.product_slug.slice(0, 300) : null,
       brand_name: typeof body.brand_name === "string" ? body.brand_name.slice(0, 100) : null,
       model_name: typeof body.model_name === "string" ? body.model_name.slice(0, 200) : null,
-      snapshot: body.snapshot ?? null,
+      snapshot: null as Record<string, unknown> | null,
       user_agent: request.headers.get("user-agent")?.slice(0, 500) || null,
       url: typeof body.url === "string" ? body.url.slice(0, 500) : null,
     };
 
+    const distributor = await distributorForRequest(request).catch(() => null);
+    const { data: bySession } = await supabase.from("abandoned_carts").select("id, snapshot, resolved_at").eq("session_id", sessionId).limit(1);
+    let existing: { id: number; snapshot: unknown; resolved_at: string | null }[] | null = null;
     if (phoneDigits) {
-      const { data: existing } = await supabase
+      ({ data: existing } = await supabase
         .from("abandoned_carts")
-        .select("id")
+        .select("id, snapshot, resolved_at")
         .eq("normalized_phone", phoneDigits)
         .order("last_seen_at", { ascending: false })
-        .limit(1);
+        .limit(1));
+    }
+    // Cos inchis (comanda plasata / rezolvat) si client revenit cu alt cos: o luam de la capat.
+    const prev = existing?.[0] ?? bySession?.[0];
+    row.snapshot = mergeSnapshot(body.snapshot, prev && !prev.resolved_at ? prev.snapshot : null, distributor?.slug ?? null);
+    (row as Record<string, unknown>).resolved_at = null;
 
+    if (phoneDigits) {
       if (existing && existing.length > 0) {
         const keepId = existing[0].id;
         const { error: updErr } = await supabase
