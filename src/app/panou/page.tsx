@@ -233,7 +233,7 @@ function ShareLink({ me }: { me: Me }) {
       <h3>Cum funcționează</h3>
       <ul className="panou__list">
         <li>Oricine intră prin linkul tău îți este atribuit <strong>30 de zile</strong>, chiar dacă revine mai târziu direct pe olivox.ro.</li>
-        <li>Poți trimite și linkul unui produs anume: adaugă <code>?ref={me.slug}</code> la orice adresă de pe olivox.ro.</li>
+        <li>Poți trimite și linkul unui produs anume: în adresa produsului scrie <strong>{me.slug}.olivox.ro</strong> în loc de olivox.ro (de exemplu <code>{me.slug}.olivox.ro/olivox-supliment-antioxidant</code>).</li>
         <li>La fiecare comandă primești email; o confirmi cu clientul și îi trimiți linkul de plată din contul tău Snep.</li>
         <li>Nu publica produsele pe eMAG, OLX sau alte marketplace-uri: regulamentul Snep nu permite.</li>
       </ul>
