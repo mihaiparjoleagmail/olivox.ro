@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
+import { getMysnepCookies } from "@/lib/mysnep-session";
 import { fetchSupplierPrice, fetchSupplierCatalog, fetchCategoryUrls, normalizeCookies, normalizeName, type SupplierProduct } from "@/lib/mysnep";
 import { displayPrice } from "@/lib/price";
 
@@ -32,17 +33,6 @@ function checkAuth(request: Request): boolean {
   return user === ADMIN_USER && pass === ADMIN_PASS;
 }
 
-async function getMysnepCookies(): Promise<string> {
-  const { data } = await supabase.from("settings").select("value").eq("key", "mysnep").maybeSingle();
-  if (data?.value) {
-    try {
-      const parsed = JSON.parse(data.value);
-      const fromSettings = normalizeCookies(parsed?.cookies);
-      if (fromSettings) return fromSettings;
-    } catch {}
-  }
-  return normalizeCookies(process.env.MYSNEP_COOKIES);
-}
 
 interface ProductRow {
   id: number;
@@ -90,7 +80,7 @@ export async function GET(request: Request) {
 
   const cookies = await getMysnepCookies();
   if (!cookies) {
-    return NextResponse.json({ error: "Nu exista cookie de sesiune mysnep. Adauga-l in Setari -> mysnep." }, { status: 400 });
+    return NextResponse.json({ error: "Nu exista sesiune mysnep. In Setari -> mysnep completeaza utilizatorul si parola si apasa „Conecteaza-te”." }, { status: 400 });
   }
 
   const result = await fetchSupplierPrice(target, cookies);
@@ -177,7 +167,7 @@ export async function POST(request: Request) {
 
   const cookies = await getMysnepCookies();
   if (!cookies) {
-    return NextResponse.json({ error: "Nu exista cookie de sesiune mysnep. Adauga PHPSESSID in Setari -> mysnep." }, { status: 400 });
+    return NextResponse.json({ error: "Nu exista sesiune mysnep. In Setari -> mysnep completeaza utilizatorul si parola si apasa „Conecteaza-te”." }, { status: 400 });
   }
 
   const body: SyncBatchBody = await request.json().catch(() => ({}));

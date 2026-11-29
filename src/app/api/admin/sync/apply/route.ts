@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
+import { getMysnepCookies } from "@/lib/mysnep-session";
 import { normalizeCookies } from "@/lib/mysnep";
 import { importProduct, type ImportCandidate } from "@/lib/product-import";
 
@@ -18,16 +19,6 @@ function checkAuth(request: Request): boolean {
   return user === ADMIN_USER && pass === ADMIN_PASS;
 }
 
-async function getMysnepCookies(): Promise<string> {
-  const { data } = await supabase.from("settings").select("value").eq("key", "mysnep").maybeSingle();
-  if (data?.value) {
-    try {
-      const fromSettings = normalizeCookies(JSON.parse(data.value)?.cookies);
-      if (fromSettings) return fromSettings;
-    } catch {}
-  }
-  return normalizeCookies(process.env.MYSNEP_COOKIES);
-}
 
 /**
  * Scoate din scanul salvat randurile care tocmai au fost rezolvate. Fara asta,

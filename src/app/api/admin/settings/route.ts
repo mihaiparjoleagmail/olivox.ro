@@ -26,6 +26,11 @@ export async function GET(request: Request) {
     try { settings[row.key] = JSON.parse(row.value); } catch { settings[row.key] = row.value; }
   });
 
+  if (settings.mysnep && typeof settings.mysnep === "object") {
+    const { password, ...rest } = settings.mysnep as Record<string, unknown>;
+    settings.mysnep = { ...rest, has_password: !!password };
+  }
+
   return NextResponse.json(settings);
 }
 
@@ -34,7 +39,21 @@ export async function POST(request: Request) {
 
   const body = await request.json();
 
-  for (const [key, value] of Object.entries(body)) {
+  for (const [key, raw] of Object.entries(body)) {
+    let value = raw;
+    if (key === "mysnep" && raw && typeof raw === "object") {
+      // utilizator/parola/cookie: ce lipseste sau e gol ramane cum era (parola nu vine din browser)
+      const { data: cur } = await supabase.from("settings").select("value").eq("key", "mysnep").maybeSingle();
+      let prev: Record<string, unknown> = {};
+      try { prev = cur?.value ? JSON.parse(cur.value) : {}; } catch {}
+      const next: Record<string, unknown> = { ...prev };
+      for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+        if (k === "has_password") continue;
+        if (typeof v === "string" && v.trim() === "" && (k === "password" || k === "cookies")) continue;
+        next[k] = v;
+      }
+      value = next;
+    }
     const jsonValue = JSON.stringify(value);
     await supabase
       .from("settings")

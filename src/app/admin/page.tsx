@@ -1184,6 +1184,33 @@ Confirmați adresa de livrare și vă procesăm comanda rapid.`;
   const [loading, setLoading] = useState(true);
   const [settingsTab, setSettingsTab] = useState<"site" | "fancourier" | "sameday" | "fgo" | "pixels" | "whatsapp" | "addons" | "feed" | "mysnep">("site");
   const [mysnepCookies, setMysnepCookies] = useState("");
+  // cookie-ul se trimite la Salveaza doar daca a fost scris de mana (altfel l-ar
+  // suprascrie pe cel reinnoit automat de logarea pe mysnep)
+  const [mysnepCookiesDirty, setMysnepCookiesDirty] = useState(false);
+  const [mysnepUser, setMysnepUser] = useState("");
+  const [mysnepPass, setMysnepPass] = useState("");
+  const [mysnepHasPass, setMysnepHasPass] = useState(false);
+  const [mysnepStatus, setMysnepStatus] = useState<{ alive: boolean; logged_in_at: string | null } | null>(null);
+  const [mysnepBusy, setMysnepBusy] = useState(false);
+  const [mysnepMsg, setMysnepMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    if (settingsTab !== "mysnep") return;
+    fetch("/api/admin/mysnep-login", { headers: { Authorization: auth } })
+      .then((r) => r.json())
+      .then((d) => { if (!d.error) { setMysnepStatus({ alive: !!d.alive, logged_in_at: d.logged_in_at }); if (d.username) setMysnepUser(d.username); setMysnepHasPass(!!d.has_password); } })
+      .catch(() => {});
+  }, [settingsTab, auth]);
+  const connectMysnep = async () => {
+    setMysnepBusy(true); setMysnepMsg(null);
+    const r = await fetch("/api/admin/mysnep-login", { method: "POST", headers: { Authorization: auth, "Content-Type": "application/json" }, body: JSON.stringify({ username: mysnepUser, password: mysnepPass }) });
+    const d = await r.json().catch(() => ({}));
+    setMysnepBusy(false);
+    if (r.ok && d.ok) {
+      setMysnepPass(""); setMysnepHasPass(true); setMysnepCookiesDirty(false);
+      setMysnepStatus({ alive: true, logged_in_at: d.logged_in_at });
+      setMysnepMsg({ ok: true, text: "Conectat la mysnep. De acum sesiunea se reînnoiește singură când expiră." });
+    } else setMysnepMsg({ ok: false, text: d.error || "Nu m-am putut conecta la mysnep." });
+  };
 
   // Feed stats
   const [feedStats, setFeedStats] = useState<Record<string, { items: number; skipped: number; generated_at: string } | null>>({ google: null, facebook: null, tiktok: null });
@@ -1366,7 +1393,7 @@ Confirmați adresa de livrare și vă procesăm comanda rapid.`;
         fgo: { cui: fgoCui, api_key: fgoApiKey, serie: fgoSerie, platform_url: fgoPlatformUrl, cota_tva: Number(fgoCotaTva), test_mode: fgoTestMode },
         whatsapp: { template: waTemplate, templates: waTemplates, general_template: waGeneralTemplate },
         addon_groups: addonGroups,
-        mysnep: { cookies: mysnepCookies.trim() },
+        mysnep: { username: mysnepUser.trim(), ...(mysnepCookiesDirty ? { cookies: mysnepCookies.trim() } : {}) },
       }),
     });
     setSaved(true);
@@ -1850,28 +1877,43 @@ Confirmați adresa de livrare și vă procesăm comanda rapid.`;
 
       {settingsTab === "mysnep" && (
         <div className="admin-settings__section">
-          <h3>Sesiune mysnep (reactualizare preturi)</h3>
+          <h3>Conectare mysnep (prețuri și sincronizare)</h3>
           <p className="admin-settings__desc">
-            Preturile de pe mysnep.com se vad doar cu contul de distribuitor logat, deci butonul
-            &bdquo;⟳ Preturi&rdquo; din pagina Produse are nevoie de cookie-ul tau de sesiune.
-            Cookie-ul expira din cand in cand — cand reactualizarea zice &bdquo;sesiune expirata&rdquo;,
-            revino aici si pune unul nou.
+            Prețurile de pe mysnep.com se văd doar cu contul de distribuitor. Scrie aici o singură dată
+            utilizatorul și parola cu care intri pe mysnep.com și apasă &bdquo;Conectează-te&rdquo;. Site-ul se loghează
+            singur și, când sesiunea expiră, se reconectează automat înainte de sincronizare.
           </p>
-          <ol className="admin-settings__desc" style={{ paddingLeft: 18, lineHeight: 1.7 }}>
-            <li>Intra pe mysnep.com si logheaza-te cu contul de distribuitor.</li>
-            <li>Deschide DevTools (F12) &rarr; Application &rarr; Cookies &rarr; https://www.mysnep.com</li>
-            <li>Copiaza valoarea cookie-ului <code>PHPSESSID</code>.</li>
-            <li>Lipeste mai jos sub forma <code>PHPSESSID=valoarea_copiata</code> si apasa Salveaza.</li>
-          </ol>
-          <div className="admin-settings__field">
-            <label>Cookie sesiune</label>
-            <input
-              type="text"
-              placeholder="PHPSESSID=..."
-              value={mysnepCookies}
-              onChange={(e) => setMysnepCookies(e.target.value)}
-            />
+          {mysnepStatus && (
+            <p className="admin-settings__desc" style={{ fontWeight: 700, color: mysnepStatus.alive ? "#059669" : "#b45309" }}>
+              {mysnepStatus.alive ? "● Conectat" : "● Neconectat acum"}
+              {mysnepStatus.logged_in_at ? ` — ultima conectare: ${new Date(mysnepStatus.logged_in_at).toLocaleString("ro-RO")}` : ""}
+              {!mysnepStatus.alive && mysnepHasPass ? " (se reconectează singur la sincronizare)" : ""}
+            </p>
+          )}
+          <div className="admin-settings__grid">
+            <div className="admin-settings__field">
+              <label>Utilizator mysnep</label>
+              <input type="text" autoComplete="off" value={mysnepUser} onChange={(e) => setMysnepUser(e.target.value)} placeholder="utilizatorul de pe mysnep.com" />
+            </div>
+            <div className="admin-settings__field">
+              <label>Parola mysnep</label>
+              <input type="password" autoComplete="new-password" value={mysnepPass} onChange={(e) => setMysnepPass(e.target.value)} placeholder={mysnepHasPass ? "salvată — scrie alta doar dacă ai schimbat-o" : "parola de pe mysnep.com"} />
+            </div>
           </div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 4 }}>
+            <button type="button" className="admin-add-btn" disabled={mysnepBusy || !mysnepUser.trim() || (!mysnepPass && !mysnepHasPass)} onClick={connectMysnep}>
+              {mysnepBusy ? "Se conectează..." : "Conectează-te la mysnep"}
+            </button>
+            {mysnepMsg && <span style={{ fontSize: "0.85rem", color: mysnepMsg.ok ? "#059669" : "#dc2626" }}>{mysnepMsg.text}</span>}
+          </div>
+          <details style={{ marginTop: 18 }}>
+            <summary className="admin-settings__desc" style={{ cursor: "pointer" }}>Avansat: cookie de sesiune pus de mână</summary>
+            <p className="admin-settings__desc">Nu mai e nevoie de el dacă te conectezi cu butonul de mai sus. Rămâne ca rezervă: <code>PHPSESSID=...</code>, apoi Salvează.</p>
+            <div className="admin-settings__field">
+              <label>Cookie sesiune</label>
+              <input type="text" placeholder="PHPSESSID=..." value={mysnepCookies} onChange={(e) => { setMysnepCookies(e.target.value); setMysnepCookiesDirty(true); }} />
+            </div>
+          </details>
         </div>
       )}
 
