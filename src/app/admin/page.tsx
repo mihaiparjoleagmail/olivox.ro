@@ -3470,9 +3470,10 @@ function AbandonedCartsPanel({ auth, onCountUpdate }: { auth: string; onCountUpd
                     <a className="admin-add-btn" href={f.admin_link} target="_blank" rel="noopener" style={{ padding: "4px 10px", fontSize: "0.75rem", textDecoration: "none" }}>Vezi coșul abandonat</a>
                   )}
                   <button className="admin-inline-btn admin-inline-btn--text" onClick={() => setExpandedId(isOpen ? null : f.id)} style={{ fontSize: "0.75rem" }}>{isOpen ? "Ascunde datele tehnice" : "Date tehnice"}</button>
-                  {f.url && (
-                    <a className="admin-inline-btn admin-inline-btn--text" href={f.url} target="_blank" rel="noopener" style={{ fontSize: "0.75rem", textDecoration: "none" }}>Deschide pagina</a>
-                  )}
+                  {(() => {
+                    const pagina = paginaProdusHref(f);
+                    return pagina ? <a className="admin-inline-btn admin-inline-btn--text" href={pagina} target="_blank" rel="noopener" title="Pagina produsului, fără date precompletate" style={{ fontSize: "0.75rem", textDecoration: "none" }}>Deschide pagina</a> : null;
+                  })()}
                   <button className="admin-inline-btn admin-inline-btn--text" onClick={() => deleteRow(f.id)} style={{ color: "#dc2626", fontSize: "0.75rem", marginLeft: "auto" }}>Sterge</button>
                 </div>
 
@@ -3496,4 +3497,35 @@ function AbandonedCartsPanel({ auth, onCountUpdate }: { auth: string; onCountUpd
       )}
     </div>
   );
+}
+
+/**
+ * „Deschide pagina” din Coșuri abandonate: pagina produsului, simplă — fără precompletare și
+ * fără parametrii clientului (pentru coșul refăcut e „Vezi coșul abandonat”). Coșul lăsat în
+ * /cos duce la pagina primului produs din coș.
+ */
+function paginaProdusHref(f: { url?: string | null; snapshot?: unknown }): string | null {
+  const curat = (raw: unknown): string | null => {
+    if (typeof raw !== "string" || !raw) return null;
+    try {
+      const p = new URL(raw, "https://x.invalid").pathname;
+      return p.startsWith("/") && !p.startsWith("//") ? p : null;
+    } catch {
+      return null;
+    }
+  };
+  const eCos = (p: string) => p === "/cos" || p.endsWith("/cos") || p.endsWith("/cos/");
+  const p = curat(f.url);
+  if (p && !eCos(p)) return p;
+  const s = (f.snapshot && typeof f.snapshot === "object" ? f.snapshot : {}) as Record<string, unknown>;
+  for (const k of ["cart_full", "cart_items_full", "items", "cart_items"]) {
+    const arr = s[k];
+    if (!Array.isArray(arr) || !arr.length) continue;
+    const it = (arr[0] || {}) as Record<string, unknown>;
+    for (const c of ["page_path", "pagePath", "product_url", "productUrl", "url", "href"]) {
+      const q = curat(it[c]);
+      if (q && !eCos(q)) return q;
+    }
+  }
+  return null;
 }
