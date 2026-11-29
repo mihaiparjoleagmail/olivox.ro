@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { listProducts } from "@/lib/products-list";
 import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
 import { cleanContentHtml, cleanContentText } from "@/lib/html-clean";
 import { invalidateCatalog } from "@/lib/revalidate-catalog";
@@ -24,7 +25,11 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
   const slug = searchParams.get("slug");
-  if (!id && !slug) return NextResponse.json({ error: "Missing id or slug" }, { status: 400 });
+  // fara id/slug: lista din admin (cu drepturi de admin, deci si produsele indisponibile)
+  if (!id && !slug) {
+    const r = await listProducts(supabase, searchParams);
+    return NextResponse.json(r.body, { status: r.status });
+  }
 
   const query = supabase.from("products").select("id, name, slug, sku, source_url, category_slugs, r2_image_url, image_url").limit(1);
   const { data, error } = id

@@ -988,7 +988,7 @@ function ProductsPanel({ auth }: { auth: string }) {
     const catParam = filterCat ? `&category=${filterCat}` : "";
     const searchParam = search ? `&search=${encodeURIComponent(search)}` : "";
     const stockParam = filterStock ? `&stock=${filterStock}` : "";
-    const res = await fetch(`/api/products?page=${page}&per_page=20${catParam}${searchParam}${stockParam}&sort=${sortBy}&dir=${sortDir}`);
+    const res = await fetch(`/api/admin/products?page=${page}&per_page=20${catParam}${searchParam}${stockParam}&sort=${sortBy}&dir=${sortDir}`, { headers: { Authorization: auth } });
     if (res.ok) {
       const data = await res.json();
       setProducts(data.products || []);
@@ -996,7 +996,7 @@ function ProductsPanel({ auth }: { auth: string }) {
       setTotal(data.total || 0);
     }
     setLoading(false);
-  }, [page, filterCat, search, sortBy, sortDir, filterStock]);
+  }, [page, filterCat, search, sortBy, sortDir, filterStock, auth]);
 
   useEffect(() => { fetchProds(); }, [fetchProds]);
 
@@ -1010,7 +1010,7 @@ function ProductsPanel({ auth }: { auth: string }) {
     const catParam = filterCat ? `&category=${filterCat}` : "";
     const searchParam = search ? `&search=${encodeURIComponent(search)}` : "";
     const stockParam = filterStock ? `&stock=${filterStock}` : "";
-    const res = await fetch(`/api/products?page=1&per_page=1000${catParam}${searchParam}${stockParam}`);
+    const res = await fetch(`/api/admin/products?page=1&per_page=1000${catParam}${searchParam}${stockParam}`, { headers: { Authorization: auth } });
     if (!res.ok) return;
     const data = await res.json();
     setSelected(new Set((data.products || []).map((p: Product) => p.id)));
