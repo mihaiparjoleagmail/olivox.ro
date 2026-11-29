@@ -122,8 +122,15 @@ export default function DistributorsPanel({ auth, onCountUpdate, focusId }: { au
     const r = await fetch("/api/upload", { method: "POST", body: fd });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
-    if (r.ok && j.url) setDraft({ ...draft, photo_url: j.url });
+    if (r.ok && j.url) setDraft((cur) => (cur ? { ...cur, photo_url: j.url } : cur));
+    else setMsg({ id: openId ?? 0, text: j.error || "Poza nu s-a încărcat.", ok: false });
   }
+  const [photoOver, setPhotoOver] = useState(false);
+  const pickPhoto = (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setMsg({ id: openId ?? 0, text: "Alege o imagine (JPG, PNG sau WEBP).", ok: false }); return; }
+    uploadPhoto(file);
+  };
 
   async function remove(d: Distributor) {
     if (!confirm(`Ștergi definitiv cererea lui ${d.name}? Nu se poate anula.`)) return;
@@ -237,14 +244,24 @@ export default function DistributorsPanel({ auth, onCountUpdate, focusId }: { au
                     <div style={{ gridColumn: "1 / -1", fontSize: "0.78rem", fontWeight: 700, color: "var(--color-primary)", marginTop: 4 }}>Profilul magazinului (îl poate edita și distribuitorul din panou)</div>
                     <label style={lbl}>Nume afișat în magazin<input style={inp} placeholder={draft.name} value={draft.display_name} onChange={(e) => setDraft({ ...draft, display_name: e.target.value })} /></label>
                     <label style={lbl}>WhatsApp / telefon pentru clienți<input style={inp} placeholder={draft.phone} value={draft.whatsapp} onChange={(e) => setDraft({ ...draft, whatsapp: e.target.value })} /></label>
-                    <label style={lbl}>
+                    <div style={lbl}>
                       Poză
-                      <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                        {draft.photo_url && <img src={draft.photo_url} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />}
-                        <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); }} style={{ fontSize: "0.75rem" }} />
-                        {draft.photo_url && <button type="button" className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.72rem" }} onClick={() => setDraft({ ...draft, photo_url: "" })}>scoate</button>}
-                      </span>
-                    </label>
+                      <label
+                        onDragOver={(e) => { e.preventDefault(); setPhotoOver(true); }}
+                        onDragLeave={() => setPhotoOver(false)}
+                        onDrop={(e) => { e.preventDefault(); setPhotoOver(false); pickPhoto(e.dataTransfer.files?.[0]); }}
+                        style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 10px", border: `2px dashed ${photoOver ? "var(--color-accent)" : "var(--color-border)"}`, borderRadius: 6, background: photoOver ? "var(--color-bg)" : "transparent", cursor: "pointer", fontWeight: 400 }}
+                      >
+                        {draft.photo_url
+                          ? <img src={draft.photo_url} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+                          : <span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: "50%", background: "#b8873a", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>★</span>}
+                        <span style={{ fontSize: "0.78rem", color: "var(--color-text-muted)", flex: 1 }}>
+                          {busy ? "Se încarcă..." : draft.photo_url ? "Trage aici altă poză sau apasă ca s-o schimbi" : "Trage poza aici sau apasă ca s-o alegi"}
+                        </span>
+                        <input type="file" accept="image/*" hidden onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+                        {draft.photo_url && <button type="button" className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.72rem" }} onClick={(e) => { e.preventDefault(); setDraft({ ...draft, photo_url: "" }); }}>scoate</button>}
+                      </label>
+                    </div>
                     <label style={{ ...lbl, gridColumn: "1 / -1" }}>Câteva cuvinte despre distribuitor (apar în magazin)<textarea style={{ ...inp, minHeight: 56 }} maxLength={400} value={draft.bio} onChange={(e) => setDraft({ ...draft, bio: e.target.value })} /></label>
                     <label style={{ ...lbl, gridColumn: "1 / -1" }}>Note interne<textarea style={{ ...inp, minHeight: 56 }} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} /></label>
                     <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
