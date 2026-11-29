@@ -257,6 +257,12 @@ function Profile({ me, onSaved }: { me: Me; onSaved: () => void }) {
     if (r.ok) setF((x) => ({ ...x, photo_url: j.url })); else setMsg({ ok: false, text: j.error || "Poza nu s-a încărcat." });
   };
 
+  const [over, setOver] = useState(false);
+  const pick = (file: File) => {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { setMsg({ ok: false, text: "Alege o poză JPG, PNG sau WEBP." }); return; }
+    upload(file);
+  };
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -271,14 +277,22 @@ function Profile({ me, onSaved }: { me: Me; onSaved: () => void }) {
     <form className="pd-form panou__card" onSubmit={save}>
       <h2>Profilul magazinului</h2>
       <p className="panou__muted" style={{ margin: 0 }}>Așa te văd clienții în banda de sus a magazinului tău.</p>
-      <div className="panou__photo">
-        {f.photo_url ? <img src={f.photo_url} alt="" /> : <span aria-hidden="true">★</span>}
-        <label className="panou__btn-sec">
-          {f.photo_url ? "Schimbă poza" : "Adaugă o poză"}
-          <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const x = e.target.files?.[0]; if (x) upload(x); }} />
-        </label>
-        {f.photo_url && <button type="button" className="panou__btn-sec panou__btn-sec--text" onClick={() => setF({ ...f, photo_url: "" })}>Scoate</button>}
-      </div>
+      <label
+        className={`panou__drop${over ? " panou__drop--over" : ""}`}
+        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); const x = e.dataTransfer.files?.[0]; if (x) pick(x); }}
+      >
+        <span className="panou__photo">
+          {f.photo_url ? <img src={f.photo_url} alt="" /> : <span aria-hidden="true">★</span>}
+        </span>
+        <span className="panou__drop-text">
+          <strong>{busy ? "Se încarcă poza..." : f.photo_url ? "Trage aici o poză nouă sau apasă ca s-o schimbi" : "Trage poza aici sau apasă ca s-o alegi"}</strong>
+          <small>JPG, PNG sau WEBP. O poză clară cu fața ta inspiră încredere.</small>
+        </span>
+        <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const x = e.target.files?.[0]; if (x) pick(x); e.target.value = ""; }} />
+        {f.photo_url && <button type="button" className="panou__btn-sec panou__btn-sec--text" onClick={(e) => { e.preventDefault(); setF({ ...f, photo_url: "" }); }}>Scoate</button>}
+      </label>
       <div className="pd-form__row">
         <label htmlFor="pr-name">Numele afișat</label>
         <input id="pr-name" placeholder={me.name} value={f.display_name} onChange={(e) => setF({ ...f, display_name: e.target.value })} />

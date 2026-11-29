@@ -4171,7 +4171,8 @@ h2.eyebrow { margin: 0 0 14px; }
   .article-hero__meta,
   .article-hero__plain,
   .contact-page,
-  .hp-grid {
+  .hp-grid,
+  .panou {
     max-width: 100%;
   }
 
@@ -4642,8 +4643,12 @@ a.cart-row__name:hover { color: var(--color-primary); text-decoration: underline
 }
 
 /* Banda magazinului unui distribuitor (ana.olivox.ro) */
-.store-strip { background: var(--color-bg-soft); border-bottom: 1px solid var(--color-border); }
-.store-strip__inner { max-width: 1200px; margin: 0 auto; padding: 8px 16px; display: flex; align-items: center; gap: 12px; }
+.store-strip { background: var(--color-bg-soft); border-bottom: 1px solid var(--color-border); margin: -16px -16px 0; padding: 0 16px; }
+/* .site-header are margine negativa sus (anuleaza padding-ul din .page-wrapper);
+   cand banda e deasupra lui, banda preia marginea, altfel headerul o acopera jos. */
+.store-strip + .site-header { margin-top: 0; }
+@media (min-width: 768px) { .store-strip { margin: -10px -24px 0; padding: 0 24px; } }
+.store-strip__inner { margin: 0 auto; padding: 10px 0; display: flex; align-items: center; gap: 12px; }
 .store-strip__who { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .store-strip__photo { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
 .store-strip__photo--empty { display: inline-flex; align-items: center; justify-content: center; background: var(--color-accent); color: #fff; font-size: 1rem; }
@@ -4690,6 +4695,12 @@ a.cart-row__name:hover { color: var(--color-primary); text-decoration: underline
 .panou__photo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .panou__photo img, .panou__photo > span { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
 .panou__photo > span { display: inline-flex; align-items: center; justify-content: center; background: var(--color-accent); color: #fff; font-size: 1.6rem; }
+.panou__drop { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; border: 2px dashed var(--color-border); border-radius: var(--radius-sm, 8px); padding: 16px; cursor: pointer; transition: border-color .15s, background .15s; }
+.panou__drop:hover, .panou__drop:focus-visible { border-color: var(--color-accent); }
+.panou__drop--over { border-color: var(--color-accent); background: var(--color-bg-soft); }
+.panou__drop-text { display: grid; gap: 2px; flex: 1 1 200px; }
+.panou__drop-text strong { color: var(--color-primary); }
+.panou__drop-text small { color: var(--color-text-muted); }
 .panou__btn-sec { display: inline-block; border: 1px solid var(--color-border); background: var(--color-surface); border-radius: 6px; padding: 7px 12px; font-size: 0.85rem; cursor: pointer; color: var(--color-primary); font-weight: 600; }
 .panou__btn-sec--text { border: 0; background: none; color: var(--color-text-muted); }
 .dist-form__note a { color: var(--color-primary); }
