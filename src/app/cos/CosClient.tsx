@@ -362,8 +362,17 @@ export default function CosClient({
 
   return (
     <section className="cart-page">
-      <h1 className="cart-page__title">Coșul tău</h1>
+      <div className="cart-page__head">
+        <h1 className="cart-page__title">Coșul tău <span className="cart-page__count">({totals.units} {totals.units === 1 ? "produs" : "produse"})</span></h1>
+        <a href="/" className="cart-link cart-link--head">← Continuă cumpărăturile</a>
+      </div>
 
+      {/* Desktop: produsele + datele de livrare in stanga, sumarul (fix la derulare) in dreapta.
+          Telefon: aceeasi ordine, una sub alta — sumarul cu butonul ajunge la final. */}
+      <div className="cart-layout">
+      <div className="cart-main">
+      <div className="cart-card">
+      <h2 className="cart-card__title">Produse</h2>
       <ul className="cart-list">
         {cart.items.map((it) => (
           <li key={it.productId} className="cart-row">
@@ -393,32 +402,11 @@ export default function CosClient({
           </li>
         ))}
       </ul>
-
-      <div className="cart-totals">
-        <div className="pd-form__line">
-          <span>Produse ({totals.units} buc.)</span>
-          <span>{totals.productsTotal} {currency}</span>
-        </div>
-        <div className="pd-form__line">
-          <span>{shippingLabel}</span>
-          <span>{totals.shipping > 0 ? `${totals.shipping} ${currency}` : "Gratuit"}</span>
-        </div>
-        {totals.nextTier && (
-          <p className="cart-ship-hint">
-            {totals.nextTier.cost === 0
-              ? <>Mai ai <strong>{totals.nextTier.remaining} {currency}</strong> până la livrare gratuită.</>
-              : <>Mai ai <strong>{totals.nextTier.remaining} {currency}</strong> până la transport de {totals.nextTier.cost} {currency}.</>}
-          </p>
-        )}
-        <div className="pd-form__total">
-          <span>Total de plată</span>
-          <strong>{totals.total} {currency}</strong>
-        </div>
-        <a href="/" className="cart-link">← Continuă cumpărăturile</a>
       </div>
 
-      <form className="pd-form pd-form--stacked" onSubmit={handleSubmit}>
-        <div className="eyebrow">Date de livrare</div>
+
+      <form id="cart-form" className="pd-form pd-form--stacked cart-form" onSubmit={handleSubmit}>
+        <h2 className="cart-card__title">Date de livrare</h2>
         <div className="pd-form__grid">
           <div className="pd-form__row">
             <label htmlFor="c-name">Nume complet *</label>
@@ -490,20 +478,45 @@ export default function CosClient({
           </div>
         </div>
 
-        <div className="pd-form__totals cart-form__total">
-          <div className="pd-form__total">
-            <span>Total de plată</span>
-            <strong>{totals.total} {currency}</strong>
-          </div>
+      </form>
+      </div>
+
+      <aside className="cart-summary" aria-label="Sumarul comenzii">
+        <div className="cart-totals">
+        <h2 className="cart-card__title">Sumarul comenzii</h2>
+        <div className="pd-form__line">
+          <span>Produse ({totals.units} buc.)</span>
+          <span>{totals.productsTotal} {currency}</span>
+        </div>
+        <div className="pd-form__line">
+          <span>{shippingLabel}</span>
+          <span>{totals.shipping > 0 ? `${totals.shipping} ${currency}` : "Gratuit"}</span>
+        </div>
+        {totals.nextTier && (
+          <p className="cart-ship-hint">
+            {totals.nextTier.cost === 0
+              ? <>Mai ai <strong>{totals.nextTier.remaining} {currency}</strong> până la livrare gratuită.</>
+              : <>Mai ai <strong>{totals.nextTier.remaining} {currency}</strong> până la transport de {totals.nextTier.cost} {currency}.</>}
+          </p>
+        )}
+        <div className="pd-form__total">
+          <span>Total de plată</span>
+          <strong>{totals.total} {currency}</strong>
         </div>
         {/* Aceleasi avertismente ca langa „Adaugă în coș”: plata doar online, catre Snep. */}
         <WarningsAbove />
         {errorMsg && <p className="pd-form__error" role="alert">{errorMsg}</p>}
-        <button type="submit" className="pd-form__submit" disabled={submitting}>
+        <button type="submit" form="cart-form" className="pd-form__submit" disabled={submitting}>
           {submitting ? "Se trimite..." : "Plasează comanda"}
         </button>
         <WarningBelow />
-      </form>
+        <ul className="cart-trust">
+          <li>Livrare prin curier în 3-5 zile lucrătoare</li>
+          <li>Produse originale Snep, distribuitor autorizat</li>
+        </ul>
+        </div>
+      </aside>
+      </div>
     </section>
   );
 }

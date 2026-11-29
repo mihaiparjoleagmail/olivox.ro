@@ -4530,6 +4530,41 @@ a.cart-row__name:hover { color: var(--color-primary); text-decoration: underline
   .cart-page__title { font-size: 1.7rem; }
 }
 
+/* ===== Cos: layout pe doua coloane (desktop), ca la magazinele mari ===== */
+.cart-page__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 8px 0 18px; }
+.cart-page__head .cart-page__title { margin: 0; }
+.cart-page__count { font-family: var(--font); font-size: 1rem; font-weight: 500; color: var(--color-text-muted); }
+.cart-link--head { margin-top: 0; }
+.cart-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.cart-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.cart-card__title {
+  margin: 0 0 14px;
+  font-family: var(--font);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+.cart-card .cart-card__title { margin: 0; padding: 16px 18px 12px; border-bottom: 1px solid var(--color-border); }
+.cart-card { border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); overflow: hidden; box-shadow: var(--shadow-sm); }
+.cart-card .cart-list { border: 0; border-radius: 0; }
+.cart-form.pd-form--stacked { margin-top: 0; }
+.cart-form.pd-form--stacked::before { display: none; }
+.cart-summary .cart-totals { margin: 0; max-width: none; gap: 10px; padding: 20px; box-shadow: var(--shadow-sm); }
+.cart-summary .pd-form__submit { width: 100%; margin-top: 4px; }
+.cart-summary .pd-form__plata, .cart-summary .pd-form__alerta { margin: 0; }
+.cart-trust { list-style: none; margin: 4px 0 0; padding: 12px 0 0; border-top: 1px solid var(--color-border); display: grid; gap: 6px; }
+.cart-trust li { position: relative; padding-left: 22px; font-size: 0.82rem; color: var(--color-text-muted); }
+.cart-trust li::before { content: "✓"; position: absolute; left: 0; color: var(--color-primary); font-weight: 800; }
+
+@media (min-width: 1000px) {
+  .cart-page { max-width: 1120px; }
+  .cart-layout { grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; }
+  .cart-summary { position: sticky; top: 24px; }
+  .cart-form.pd-form--stacked .pd-form__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+}
+
 /* ===== Devino distribuitor ===== */
 .site-header__link--star {
   display: inline-flex; align-items: center; gap: 6px;
