@@ -21,7 +21,11 @@ export async function GET(request: Request) {
   return NextResponse.json((data || []).map((r) => {
     // starea interna a recuperarii (emailuri/SMS trimise) nu e treaba distribuitorului
     const snapshot = r.snapshot && typeof r.snapshot === "object" ? { ...r.snapshot } : null;
-    if (snapshot) { delete snapshot.recovery; delete snapshot.distributor_slug; }
+    if (snapshot) {
+      delete snapshot.recovery; delete snapshot.distributor_slug;
+      // locatia si sursa raman; IP-ul nu (date personale de care distribuitorul nu are nevoie)
+      if (snapshot.visitor && typeof snapshot.visitor === "object") { const { ip: _ip, ...v } = snapshot.visitor as Record<string, unknown>; snapshot.visitor = v; }
+    }
     return {
       id: r.id, session_id: r.session_id, created_at: r.created_at, last_seen_at: r.last_seen_at, resolved_at: r.resolved_at,
       customer_name: r.customer_name, customer_phone: r.customer_phone, customer_email: r.customer_email, address: r.address,

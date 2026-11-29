@@ -6,15 +6,28 @@ import { distributorForRequest } from "@/lib/distributors-server";
  * Snapshot-ul nou de la client + ce pune doar serverul: starea recuperarii (emailul / SMS-ul
  * deja trimise nu se mai trimit inca o data) si magazinul distribuitorului.
  */
-function mergeSnapshot(incoming: unknown, previous: unknown, distributorSlug: string | null): Record<string, unknown> {
+function mergeSnapshot(incoming: unknown, previous: unknown, distributorSlug: string | null, visitor: Visitor | null): Record<string, unknown> {
   const inc = incoming && typeof incoming === "object" ? { ...(incoming as Record<string, unknown>) } : {};
   const prev = previous && typeof previous === "object" ? (previous as Record<string, unknown>) : {};
   delete inc.recovery;
   delete inc.distributor_slug;
+  delete inc.visitor;
+  if (visitor) inc.visitor = visitor;
+  else if (prev.visitor) inc.visitor = prev.visitor;
   if (prev.recovery) inc.recovery = prev.recovery;
   const slug = distributorSlug || (typeof prev.distributor_slug === "string" ? prev.distributor_slug : null);
   if (slug) inc.distributor_slug = slug;
   return inc;
+}
+
+/** IP-ul si locatia vizitatorului, din headerele puse de Vercel (nu de browser). */
+type Visitor = { ip: string; city: string; region: string; country: string };
+function visitorFrom(request: Request): Visitor | null {
+  const h = request.headers;
+  const dec = (v: string | null) => { try { return decodeURIComponent(v || ""); } catch { return v || ""; } };
+  const ip = (h.get("x-forwarded-for") || "").split(",")[0].trim() || h.get("x-real-ip") || "";
+  const v = { ip, city: dec(h.get("x-vercel-ip-city")), region: dec(h.get("x-vercel-ip-country-region")), country: h.get("x-vercel-ip-country") || "" };
+  return v.ip || v.city || v.country ? v : null;
 }
 
 function normalizePhone(raw: string | null | undefined): string | null {
@@ -76,7 +89,7 @@ export async function POST(request: Request) {
     }
     // Cos inchis (comanda plasata / rezolvat) si client revenit cu alt cos: o luam de la capat.
     const prev = existing?.[0] ?? bySession?.[0];
-    row.snapshot = mergeSnapshot(body.snapshot, prev && !prev.resolved_at ? prev.snapshot : null, distributor?.slug ?? null);
+    row.snapshot = mergeSnapshot(body.snapshot, prev && !prev.resolved_at ? prev.snapshot : null, distributor?.slug ?? null, visitorFrom(request));
     (row as Record<string, unknown>).resolved_at = null;
 
     if (phoneDigits) {

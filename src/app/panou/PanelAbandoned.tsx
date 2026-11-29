@@ -30,6 +30,18 @@ function timeAgo(iso: string): string {
   return `${Math.round(hours / 24)} zile`;
 }
 
+/** IP + locatie (puse de server din headerele Vercel) si sursa vizitei, din snapshot-ul cosului. */
+function visitInfo(snapshot: Record<string, unknown> | null | undefined) {
+  const s = (snapshot || {}) as Record<string, unknown>;
+  const v = (s.visitor || {}) as Record<string, string>;
+  const src = (s.source || {}) as Record<string, string>;
+  const place = [v.city, v.region, v.country].filter(Boolean).join(", ");
+  const source = src.label || src.source || "";
+  return { ip: v.ip || "", place, source, campaign: src.campaign || "" };
+}
+
+const BTN2: React.CSSProperties = { padding: "5px 12px", height: "auto", fontSize: "0.75rem", fontWeight: 600, border: "1.5px solid var(--color-border)", borderRadius: 6, background: "var(--color-surface)", color: "var(--color-text)", cursor: "pointer", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4, fontFamily: "var(--font)" };
+
 export default function PanelAbandoned({ storeUrl, onCount }: { storeUrl: string; onCount?: (n: number) => void }) {
   const [rows, setRows] = useState<Cart[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,7 +87,7 @@ export default function PanelAbandoned({ storeUrl, onCount }: { storeUrl: string
         <button type="button" className={`ot-sf ${statusFilter === "resolved" ? "ot-sf--active" : ""}`} style={statusFilter === "resolved" ? { background: "#10b981", color: "#fff" } : {}} onClick={() => setStatusFilter("resolved")}>Rezolvate</button>
         <button type="button" className={`ot-sf ${statusFilter === "all" ? "ot-sf--active" : ""}`} style={statusFilter === "all" ? { background: "#374151", color: "#fff" } : {}} onClick={() => setStatusFilter("all")}>Toate</button>
         <div style={{ marginLeft: "auto" }}>
-          <button type="button" className="admin-inline-btn admin-inline-btn--text" onClick={fetchRows} style={{ fontSize: "0.8rem" }}>Reîncarcă</button>
+          <button type="button" onClick={fetchRows} style={BTN2}>⟳ Reîncarcă</button>
         </div>
       </div>
       {err && <p className="pd-form__error" role="alert">{err}</p>}
@@ -93,7 +105,16 @@ export default function PanelAbandoned({ storeUrl, onCount }: { storeUrl: string
                   <strong style={{ fontSize: "0.9rem" }}>#{f.id}</strong>
                   <span style={{ fontSize: "0.72rem", color: "var(--color-text-muted)" }}>Ultima activitate: {timeAgo(f.last_seen_at)}</span>
                   {f.resolved_at && <span style={{ fontSize: "0.72rem", color: "#10b981" }}>✓ Rezolvat {shortDate(f.resolved_at)}</span>}
-                  <span style={{ marginLeft: "auto", fontSize: "0.8rem", fontWeight: 600 }}>{f.customer_name || "(fără nume)"}</span>
+                  {(() => {
+                    const vi = visitInfo(f.snapshot);
+                    return (
+                      <span style={{ marginLeft: "auto", display: "flex", flexDirection: "column", alignItems: "flex-end", textAlign: "right", gap: 1 }}>
+                        <span style={{ fontSize: "0.8rem", fontWeight: 600 }}>{f.customer_name || "(fără nume)"}</span>
+                        {(vi.ip || vi.place) && <span style={{ fontSize: "0.7rem", color: "var(--color-text-muted)", display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>{vi.place && <span>📍 {vi.place}</span>}</span>}
+                        {vi.source && <span style={{ fontSize: "0.7rem", color: "var(--color-text-muted)" }}>A venit din: <strong style={{ color: "var(--color-text)" }}>{vi.source}</strong>{vi.campaign ? ` · ${vi.campaign}` : ""}</span>}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: "0.82rem", color: "var(--color-text)", marginBottom: 6 }}>
@@ -107,11 +128,11 @@ export default function PanelAbandoned({ storeUrl, onCount }: { storeUrl: string
 
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {!f.resolved_at && <button type="button" className="admin-add-btn" onClick={() => toggleResolved(f.id, false)} style={{ background: "#10b981", padding: "4px 10px", fontSize: "0.75rem" }}>Marchează rezolvat</button>}
-                  {f.resolved_at && <button type="button" className="admin-inline-btn admin-inline-btn--text" onClick={() => toggleResolved(f.id, true)} style={{ fontSize: "0.75rem" }}>Redeschide</button>}
+                  {f.resolved_at && <button type="button" onClick={() => toggleResolved(f.id, true)} style={BTN2}>↺ Redeschide</button>}
                   <a className="admin-add-btn" href={f.admin_link} target="_blank" rel="noopener" style={{ padding: "4px 10px", fontSize: "0.75rem", textDecoration: "none" }}>Vezi coșul abandonat</a>
-                  <button type="button" className="admin-inline-btn admin-inline-btn--text" onClick={() => setExpandedId(isOpen ? null : f.id)} style={{ fontSize: "0.75rem" }}>{isOpen ? "Ascunde datele tehnice" : "Date tehnice"}</button>
-                  {pagina && <a className="admin-inline-btn admin-inline-btn--text" href={`${base}${pagina}`} target="_blank" rel="noopener" title="Pagina produsului în magazinul tău, fără date precompletate" style={{ fontSize: "0.75rem", textDecoration: "none", display: "inline-flex", alignItems: "center", padding: "0 8px", color: "inherit" }}>Deschide pagina</a>}
-                  <button type="button" className="admin-inline-btn admin-inline-btn--text" onClick={() => deleteRow(f.id)} style={{ color: "#dc2626", fontSize: "0.75rem", marginLeft: "auto" }}>Șterge</button>
+                  <button type="button" onClick={() => setExpandedId(isOpen ? null : f.id)} style={{ ...BTN2, ...(isOpen ? { borderColor: "var(--color-accent)", color: "var(--color-accent)" } : {}) }} aria-expanded={isOpen}>{isOpen ? "▴ Ascunde datele tehnice" : "▾ Date tehnice"}</button>
+                  {pagina && <a href={`${base}${pagina}`} target="_blank" rel="noopener" title="Pagina produsului în magazinul tău, fără date precompletate" style={BTN2}>↗ Deschide pagina</a>}
+                  <button type="button" onClick={() => deleteRow(f.id)} style={{ ...BTN2, color: "#dc2626", borderColor: "#fecaca", marginLeft: "auto" }}>✕ Șterge</button>
                 </div>
 
                 {isOpen && (

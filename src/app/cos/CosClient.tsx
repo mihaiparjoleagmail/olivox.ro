@@ -212,6 +212,8 @@ export default function CosClient({
         products_total: totals.productsTotal,
         shipping_cost: totals.shipping,
         total: totals.total,
+        // de unde a venit (Google, Facebook, direct...), ca la comenzi
+        source: getSource(),
       },
     };
   };
