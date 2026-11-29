@@ -141,7 +141,7 @@ export default function OrderForm({
           </p>
           <div className="cart-added__actions">
             <a href="/cos" className="cart-added__primary">Vezi coșul / Finalizează comanda</a>
-            <button type="button" className="cart-added__secondary" onClick={() => setAdded(null)}>Continuă cumpărăturile</button>
+            <a href="/" className="cart-added__secondary">Continuă cumpărăturile</a>
           </div>
         </div>
       )}

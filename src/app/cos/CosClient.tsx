@@ -414,7 +414,7 @@ export default function CosClient({
           <span>Total de plată</span>
           <strong>{totals.total} {currency}</strong>
         </div>
-        <a href="/categorii" className="cart-link">← Continuă cumpărăturile</a>
+        <a href="/" className="cart-link">← Continuă cumpărăturile</a>
       </div>
 
       <form className="pd-form pd-form--stacked" onSubmit={handleSubmit}>
