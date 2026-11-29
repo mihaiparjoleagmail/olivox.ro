@@ -10,7 +10,7 @@ import { adresaComenzii } from "@/lib/address";
 import "./orders.css";
 
 export interface PanelOrderItem {
-  product_name: string; quantity: number; unit_price?: number; line_total?: number; image_url?: string; page_path?: string;
+  product_name: string; quantity: number; unit_price?: number; line_total?: number; image_url?: string; page_path?: string; sku?: string;
 }
 export interface PanelOrder {
   id: number; created_at: string; status: string; customer_name: string; customer_phone: string; customer_email: string;
@@ -48,7 +48,10 @@ function historyStyle(status: string): React.CSSProperties {
   }
 }
 
-export default function PanelOrders() {
+/** „Denumire (cod)”: codul Snep in paranteza, cand il stim. */
+const label = (i: PanelOrderItem) => (i.sku ? `${i.product_name} (${i.sku})` : i.product_name);
+
+export default function PanelOrders({ storeUrl }: { storeUrl: string }) {
   const [orders, setOrders] = useState<PanelOrder[] | null>(null);
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -189,20 +192,22 @@ export default function PanelOrders() {
         </table>
       </div>
 
-      {open && <OrderSheet order={open} history={historyOf(open)} onClose={() => setOpenId(null)} onOpen={setOpenId} onStatus={setStatus} />}
+      {open && <OrderSheet storeUrl={storeUrl} order={open} history={historyOf(open)} onClose={() => setOpenId(null)} onOpen={setOpenId} onStatus={setStatus} />}
     </>
   );
 }
 
-function OrderSheet({ order, history, onClose, onOpen, onStatus }: {
-  order: PanelOrder; history: PanelOrder[]; onClose: () => void; onOpen: (id: number) => void; onStatus: (id: number, s: string) => void;
+function OrderSheet({ storeUrl, order, history, onClose, onOpen, onStatus }: {
+  storeUrl: string; order: PanelOrder; history: PanelOrder[]; onClose: () => void; onOpen: (id: number) => void; onStatus: (id: number, s: string) => void;
 }) {
   const a = adresaComenzii(order);
   const items = itemsOf(order);
   const first = items[0];
   const created = new Date(order.created_at);
   const firstName = order.customer_name.split(" ")[0] || order.customer_name;
-  const lines = items.map((i) => `${i.product_name} × ${i.quantity}`).join(", ");
+  const lines = items.map((i) => `${label(i)} × ${i.quantity}`).join(", ");
+  // Produsul se deschide in magazinul distribuitorului (ana.olivox.ro/...), in pagina noua.
+  const productHref = (i: PanelOrderItem) => (i.page_path ? `${storeUrl.replace(/\/$/, "")}${i.page_path}` : "");
   const waConfirm = `Bună ziua, ${firstName}! Vă mulțumesc pentru comanda #${order.id}: ${lines}. Total ${order.order_value || 0} lei cu transportul, livrare la ${order.address}. Vă trimit imediat linkul de plată cu cardul, direct către Snep. E corect?`;
   const [copied, setCopied] = useState(false);
   const copyAddress = () => {
@@ -234,9 +239,9 @@ function OrderSheet({ order, history, onClose, onOpen, onStatus }: {
               <div className="ord-head">
                 {first?.image_url && <img className="ord-head__thumb" src={first.image_url} alt="" loading="lazy" decoding="async" />}
                 <div className="ord-head__col">
-                  {first?.page_path
-                    ? <a className="ord-head__name" href={first.page_path} target="_blank" rel="noopener" title="Deschide produsul pe site">{first.product_name}</a>
-                    : <span className="ord-head__name">{first?.product_name}</span>}
+                  {first && productHref(first)
+                    ? <a className="ord-head__name" href={productHref(first)} target="_blank" rel="noopener" title="Deschide produsul în magazinul tău">{label(first)}</a>
+                    : <span className="ord-head__name">{first ? label(first) : ""}</span>}
                   {items.length > 1 && <div className="ord-head__sku">+ încă {items.length - 1} {items.length - 1 === 1 ? "produs" : "produse"}</div>}
                   <div className="ord-head__row"><h3>Detalii</h3></div>
                 </div>
@@ -259,7 +264,7 @@ function OrderSheet({ order, history, onClose, onOpen, onStatus }: {
                     <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", padding: "3px 0" }}>
                       {it.image_url && <img src={it.image_url} alt="" width={28} height={28} style={{ objectFit: "contain", flexShrink: 0 }} loading="lazy" />}
                       <span style={{ flex: 1, minWidth: 0 }}>
-                        {it.page_path ? <a href={it.page_path} target="_blank" rel="noopener">{it.product_name}</a> : it.product_name}
+                        {productHref(it) ? <a href={productHref(it)} target="_blank" rel="noopener" title="Deschide produsul în magazinul tău">{label(it)}</a> : label(it)}
                       </span>
                       <span style={{ whiteSpace: "nowrap" }}>{it.unit_price != null ? `${it.quantity} × ${it.unit_price} = ` : `× ${it.quantity} `}{it.line_total != null && <strong>{it.line_total} RON</strong>}</span>
                     </div>
@@ -275,7 +280,7 @@ function OrderSheet({ order, history, onClose, onOpen, onStatus }: {
                   <div className="ot-history-list">
                     {history.map((h) => (
                       <button key={h.id} type="button" className="ot-history-item" style={historyStyle(h.status)} onClick={() => onOpen(h.id)}>
-                        #{h.id} — {new Date(h.created_at).toLocaleDateString("ro-RO")} — {itemsOf(h)[0]?.product_name || "—"} ({STATUS_LABEL[h.status] || h.status})
+                        #{h.id} — {new Date(h.created_at).toLocaleDateString("ro-RO")} — {itemsOf(h)[0] ? label(itemsOf(h)[0]) : "—"} ({STATUS_LABEL[h.status] || h.status})
                       </button>
                     ))}
                   </div>

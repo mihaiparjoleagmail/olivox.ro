@@ -72,7 +72,7 @@ export default function PanouPage() {
                 <button key={k} type="button" className={`panou__tab${tab === k ? " panou__tab--on" : ""}`} onClick={() => setTab(k)}>{l}</button>
               ))}
             </nav>
-            {tab === "comenzi" && <PanelOrders />}
+            {tab === "comenzi" && <PanelOrders storeUrl={me.store_url} />}
             {tab === "link" && <ShareLink me={me} />}
             {tab === "profil" && <Profile me={me} onSaved={loadMe} />}
             {tab === "echipa" && <Team me={me} />}

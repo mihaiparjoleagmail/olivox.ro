@@ -15,15 +15,41 @@ export async function GET(request: Request) {
     .order("created_at", { ascending: false })
     .limit(500);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const rows = data || [];
+
+  // Produsele comenzilor: codul Snep (sku), poza si pagina de pe site. Comenzile
+  // cu un singur produs (sau fara coloana `items`) au doar product_id/product_name.
+  type Item = { product_id?: number | null; product_name: string; product_slug?: string; quantity: number; unit_price?: number; line_total?: number; image_url?: string; page_path?: string };
+  const itemsOf = (o: Record<string, any>): Item[] => {
+    if (Array.isArray(o.items) && o.items.length) return o.items;
+    const qty = Number(o.quantity) || 1;
+    const products = Math.max(0, (Number(o.order_value) || 0) - (Number(o.shipping_cost) || 0));
+    return [{ product_id: o.product_id, product_name: o.product_name, product_slug: o.product_slug, quantity: qty,
+      ...(products ? { unit_price: Math.round((products / qty) * 100) / 100, line_total: products } : {}) }];
+  };
+  const ids = [...new Set(rows.flatMap((o) => itemsOf(o).map((i) => Number(i.product_id)).filter(Boolean)))];
+  const prod = new Map<number, { sku: string; image: string; path: string }>();
+  if (ids.length) {
+    const { data: ps } = await supabase.from("products").select("id, slug, sku, category_slugs, r2_image_url, image_url").in("id", ids);
+    for (const p of ps || []) {
+      const cat = Array.isArray(p.category_slugs) ? p.category_slugs[0] : "";
+      prod.set(p.id, { sku: p.sku || "", image: p.r2_image_url || p.image_url || "", path: cat && p.slug ? `/produse/${cat}/${p.slug}` : "" });
+    }
+  }
+
   // doar ce ii trebuie distribuitorului (fara note interne, facturi, IP etc.)
-  return NextResponse.json((data || []).map((o) => ({
+  return NextResponse.json(rows.map((o) => ({
     id: o.id, created_at: o.created_at, status: o.status,
     customer_name: o.customer_name, customer_phone: o.customer_phone, customer_email: o.customer_email,
     address: o.address, county: o.county, localitate: o.localitate, strada: o.strada, postal_code: o.postal_code, birth_date: o.birth_date, observations: o.observations,
-    product_name: o.product_name, quantity: o.quantity, items: o.items,
+    product_name: o.product_name, quantity: o.quantity,
+    items: itemsOf(o).map((i) => {
+      const p = prod.get(Number(i.product_id));
+      return { product_name: i.product_name, quantity: i.quantity, unit_price: i.unit_price, line_total: i.line_total,
+        sku: p?.sku || "", image_url: i.image_url || p?.image || "", page_path: p?.path || i.page_path || "" };
+    }),
     order_value: o.order_value, shipping_cost: o.shipping_cost, shipping_method: o.shipping_method,
     order_source: o.order_source,
-    awb: o.fan_awb || o.sd_awb || o.eb_awb || o.awb_number || null,
   })));
 }
 
