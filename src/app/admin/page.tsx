@@ -109,6 +109,8 @@ interface Product {
   short_description: string;
   /** Data importului de la furnizor — dupa ea se sorteaza ca sa se vada ce e nou. */
   imported_at?: string | null;
+  /** in_stock | out_of_stock (din sincronizarea cu mysnep). */
+  stock_status?: string | null;
 }
 
 const STATUSES = ["in procesare", "finalizata", "livrat", "anulata", "retur"];
@@ -963,6 +965,11 @@ function ProductsPanel({ auth }: { auth: string }) {
   const [allCats, setAllCats] = useState<{slug: string; name: string}[]>([]);
   const [sortBy, setSortBy] = useState<"id" | "imported_at" | "name" | "price">("id");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [filterStock, setFilterStock] = useState<"" | "in_stock" | "out_of_stock">("");
+  // selectia pentru stergerea in grup (id-uri, pastrate intre pagini)
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const imgUpload = useImageUpload();
 
   // Clear saved position after restoring
@@ -980,7 +987,8 @@ function ProductsPanel({ auth }: { auth: string }) {
     setLoading(true);
     const catParam = filterCat ? `&category=${filterCat}` : "";
     const searchParam = search ? `&search=${encodeURIComponent(search)}` : "";
-    const res = await fetch(`/api/products?page=${page}&per_page=20${catParam}${searchParam}&sort=${sortBy}&dir=${sortDir}`);
+    const stockParam = filterStock ? `&stock=${filterStock}` : "";
+    const res = await fetch(`/api/products?page=${page}&per_page=20${catParam}${searchParam}${stockParam}&sort=${sortBy}&dir=${sortDir}`);
     if (res.ok) {
       const data = await res.json();
       setProducts(data.products || []);
@@ -988,9 +996,36 @@ function ProductsPanel({ auth }: { auth: string }) {
       setTotal(data.total || 0);
     }
     setLoading(false);
-  }, [page, filterCat, search, sortBy, sortDir]);
+  }, [page, filterCat, search, sortBy, sortDir, filterStock]);
 
   useEffect(() => { fetchProds(); }, [fetchProds]);
+
+  // filtrul se schimba -> selectia veche nu mai corespunde
+  useEffect(() => { setSelected(new Set()); setBulkMsg(null); }, [filterCat, search, filterStock]);
+
+  const toggleOne = (id: number) => setSelected((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const pageAllSelected = products.length > 0 && products.every((p) => selected.has(p.id));
+  const togglePage = () => setSelected((cur) => { const n = new Set(cur); if (pageAllSelected) products.forEach((p) => n.delete(p.id)); else products.forEach((p) => n.add(p.id)); return n; });
+  const selectAllFiltered = async () => {
+    const catParam = filterCat ? `&category=${filterCat}` : "";
+    const searchParam = search ? `&search=${encodeURIComponent(search)}` : "";
+    const stockParam = filterStock ? `&stock=${filterStock}` : "";
+    const res = await fetch(`/api/products?page=1&per_page=1000${catParam}${searchParam}${stockParam}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    setSelected(new Set((data.products || []).map((p: Product) => p.id)));
+  };
+  const deleteSelected = async () => {
+    const ids = [...selected];
+    if (!ids.length) return;
+    if (!confirm(`Ștergi definitiv ${ids.length} ${ids.length === 1 ? "produs" : "produse"}? Paginile lor de pe site dispar. Nu se poate anula.`)) return;
+    setBulkBusy(true); setBulkMsg(null);
+    const r = await fetch("/api/admin/products", { method: "DELETE", headers: { Authorization: auth, "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+    const j = await r.json().catch(() => ({}));
+    setBulkBusy(false);
+    if (r.ok) { setSelected(new Set()); setBulkMsg({ ok: true, text: `Șterse: ${j.deleted ?? ids.length}.` }); setPage(1); fetchProds(); }
+    else setBulkMsg({ ok: false, text: j.error || "Nu s-au putut șterge." });
+  };
 
   const toggleSort = (col: "id" | "imported_at" | "name" | "price") => {
     if (sortBy === col) setSortDir(sortDir === "asc" ? "desc" : "asc");
@@ -1042,6 +1077,11 @@ function ProductsPanel({ auth }: { auth: string }) {
           <option value="">Toate categoriile</option>
           {allCats.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>
+        <select className="admin-cat-filter" value={filterStock} onChange={(e) => { setFilterStock(e.target.value as "" | "in_stock" | "out_of_stock"); setPage(1); }} title="Filtru după stoc">
+          <option value="">Orice stoc</option>
+          <option value="in_stock">Disponibile</option>
+          <option value="out_of_stock">Indisponibile</option>
+        </select>
         <input className="admin-search" placeholder="Cauta produs..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
         <span className="admin-count">{total}</span>
         <a className="admin-inline-btn" href="/admin/sincronizare" title="Sincronizare catalog cu mysnep"
@@ -1067,12 +1107,28 @@ function ProductsPanel({ auth }: { auth: string }) {
           </div>
         </div>
       )}
+      {(selected.size > 0 || bulkMsg) && (
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", padding: "10px 12px", margin: "8px 0", border: "1.5px solid #fecaca", background: "#fef2f2", borderRadius: 8 }}>
+          {selected.size > 0 && <strong style={{ fontSize: "0.85rem" }}>{selected.size} {selected.size === 1 ? "produs selectat" : "produse selectate"}</strong>}
+          {selected.size > 0 && total > products.length && selected.size < total && (
+            <button type="button" className="admin-inline-btn" style={{ padding: "0 10px" }} onClick={selectAllFiltered}>Selectează toate cele {total}{filterStock === "out_of_stock" ? " indisponibile" : ""}</button>
+          )}
+          {selected.size > 0 && <button type="button" className="admin-inline-btn" style={{ padding: "0 10px" }} onClick={() => setSelected(new Set())}>Deselectează</button>}
+          {selected.size > 0 && (
+            <button type="button" className="admin-add-btn" style={{ background: "#dc2626", marginLeft: "auto" }} disabled={bulkBusy} onClick={deleteSelected}>
+              {bulkBusy ? "Se șterg..." : `✕ Șterge selectate (${selected.size})`}
+            </button>
+          )}
+          {bulkMsg && <span style={{ fontSize: "0.85rem", color: bulkMsg.ok ? "#059669" : "#dc2626" }}>{bulkMsg.text}</span>}
+        </div>
+      )}
       {loading ? <p className="admin-loading">Se incarca...</p> : (
         <>
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>
                 <tr>
+                  <th style={{ width: 28 }}><input type="checkbox" checked={pageAllSelected} onChange={togglePage} title="Selectează toată pagina" aria-label="Selectează toată pagina" /></th>
                   <th>Img</th>
                   <th className="ot-sortable" onClick={() => toggleSort("name")}>Nume{arrow("name")}</th>
                   <th className="ot-sortable" onClick={() => toggleSort("price")}>Pret{arrow("price")}</th>
@@ -1084,6 +1140,9 @@ function ProductsPanel({ auth }: { auth: string }) {
               <tbody>
                 {filtered.map((p) => (
                   <tr key={p.id} className="admin-table__clickrow" onClick={() => { sessionStorage.setItem("admin_products_page", String(page)); sessionStorage.setItem("admin_products_filter", filterCat); sessionStorage.setItem("admin_products_search", search); window.location.href = `/admin/produse/${p.id}`; }}>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggleOne(p.id)} aria-label={`Selectează ${p.name}`} />
+                    </td>
                     <td>
                       <img src={p.r2_image_url || p.image_url} alt="" className="admin-table__thumb" />
                     </td>
@@ -1097,7 +1156,7 @@ function ProductsPanel({ auth }: { auth: string }) {
                             <button className="admin-inline-btn" onClick={() => setEditingId(null)}>✕</button>
                           </div>
                         </div>
-                      ) : <span className="admin-table__name">{p.name}</span>}
+                      ) : <span className="admin-table__name">{p.name}{p.stock_status === "out_of_stock" && <span style={{ marginLeft: 6, padding: "1px 7px", borderRadius: 10, background: "#fee2e2", color: "#b91c1c", fontSize: "0.68rem", fontWeight: 700, whiteSpace: "nowrap" }}>Indisponibil</span>}</span>}
                     </td>
                     <td><strong>{p.price} RON</strong></td>
                     <td className="admin-table__muted">{p.category_slugs?.join(", ")}</td>

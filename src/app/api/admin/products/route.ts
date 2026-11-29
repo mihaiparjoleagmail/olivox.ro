@@ -87,9 +87,14 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   if (!checkAuth(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const { id } = await request.json();
-  const { error } = await supabase.from("products").delete().eq("id", id);
+  const body = await request.json().catch(() => ({}));
+  // {id} un produs, {ids:[...]} stergere in grup (selectia din lista de produse)
+  const ids: number[] = Array.isArray(body.ids)
+    ? body.ids.map(Number).filter((n: number) => Number.isInteger(n) && n > 0).slice(0, 1000)
+    : [Number(body.id)].filter((n) => Number.isInteger(n) && n > 0);
+  if (!ids.length) return NextResponse.json({ error: "Niciun produs ales." }, { status: 400 });
+  const { error, count } = await supabase.from("products").delete({ count: "exact" }).in("id", ids);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   invalidateCatalog();
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, deleted: count ?? ids.length });
 }

@@ -62,6 +62,9 @@ export async function GET(request: Request) {
   if (category) {
     query = query.contains("category_slugs", [category]);
   }
+  // admin: filtru dupa stoc (Disponibile / Indisponibile)
+  const stock = searchParams.get("stock");
+  if (stock === "in_stock" || stock === "out_of_stock") query = query.eq("stock_status", stock);
 
   const searchTerm = searchParams.get("search");
   if (searchTerm) {
@@ -82,6 +85,7 @@ export async function GET(request: Request) {
 
     let indexQuery = supabase.from("products").select("id, name, sku").limit(5000);
     if (category) indexQuery = indexQuery.contains("category_slugs", [category]);
+    if (stock === "in_stock" || stock === "out_of_stock") indexQuery = indexQuery.eq("stock_status", stock);
     const { data: index, error: indexError } = await indexQuery;
     if (indexError) {
       return NextResponse.json({ products: [], total: 0 }, { status: 500 });
