@@ -25,6 +25,7 @@ export async function GET(request: Request) {
     whatsapp: d.whatsapp || "",
     bio: d.bio || "",
     photo_url: d.photo_url || "",
+    has_password: !!d.password_hash,
     team: (team || [])
       .filter((t) => t.status === "approved")
       .map((t) => ({ id: t.id, name: t.display_name || t.name, slug: t.slug, approved_at: t.approved_at })),

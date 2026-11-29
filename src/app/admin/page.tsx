@@ -8,6 +8,7 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from "@dnd-kit/utilities";
 import { getAdminAuth, setAdminAuth, clearAdminAuth } from "@/lib/admin-auth";
 import { adresaComenzii, compuneAdresa } from "@/lib/address";
+import { paginaProdusHref } from "@/lib/cart-links";
 import DistributorsPanel from "./DistributorsPanel";
 
 // ===== TYPES =====
@@ -172,9 +173,27 @@ export default function AdminPage() {
     }
   }, []);
 
+  const [loginError, setLoginError] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
   const handleLogin = async () => {
-    const auth = "Basic " + btoa(`${user}:${pass}`);
-    const res = await fetch("/api/admin/orders", { headers: { Authorization: auth } });
+    setLoginError("");
+    setLoginBusy(true);
+    // btoa nu merge cu diacritice; adminul are oricum utilizator/parola ASCII
+    let auth = "";
+    try { auth = "Basic " + btoa(`${user}:${pass}`); } catch {}
+    const res = auth ? await fetch("/api/admin/orders", { headers: { Authorization: auth } }) : null;
+    if (!res || !res.ok) {
+      // Nu e adminul: poate e un distribuitor (email + parola) -> panoul lui.
+      if (user.includes("@")) {
+        const r = await fetch("/api/panou/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: user, password: pass }) });
+        if (r.ok) { window.location.href = "/panou"; return; }
+        const j = await r.json().catch(() => ({}));
+        setLoginError(j.error || "Email sau parolă greșită.");
+      } else setLoginError("Utilizator sau parolă greșită.");
+      setLoginBusy(false);
+      return;
+    }
+    setLoginBusy(false);
     if (res.ok) {
       setAuthHeader(auth); setLoggedIn(true); setAdminAuth(auth);
       const data = await res.json();
@@ -196,9 +215,11 @@ export default function AdminPage() {
         <form className="admin-login" onSubmit={(e) => { e.preventDefault(); handleLogin(); }}>
           <h1>Admin</h1>
           <p>olivox.ro</p>
-          <input type="text" placeholder="Utilizator" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" />
+          <input type="text" placeholder="Utilizator sau email" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" />
           <input type="password" placeholder="Parola" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" />
-          <button type="submit">Intra</button>
+          {loginError && <p role="alert" style={{ color: "#dc2626", fontSize: "0.82rem", margin: 0 }}>{loginError}</p>}
+          <button type="submit" disabled={loginBusy}>{loginBusy ? "..." : "Intra"}</button>
+          <p style={{ fontSize: "0.75rem", margin: 0 }}>Distribuitor? Intri cu emailul și parola ta. <a href="/panou">Fără parolă: link pe email</a></p>
         </form>
       </div>
     );
@@ -3511,33 +3532,3 @@ function AbandonedCartsPanel({ auth, onCountUpdate }: { auth: string; onCountUpd
   );
 }
 
-/**
- * „Deschide pagina” din Coșuri abandonate: pagina produsului, simplă — fără precompletare și
- * fără parametrii clientului (pentru coșul refăcut e „Vezi coșul abandonat”). Coșul lăsat în
- * /cos duce la pagina primului produs din coș.
- */
-function paginaProdusHref(f: { url?: string | null; snapshot?: unknown }): string | null {
-  const curat = (raw: unknown): string | null => {
-    if (typeof raw !== "string" || !raw) return null;
-    try {
-      const p = new URL(raw, "https://x.invalid").pathname;
-      return p.startsWith("/") && !p.startsWith("//") ? p : null;
-    } catch {
-      return null;
-    }
-  };
-  const eCos = (p: string) => p === "/cos" || p.endsWith("/cos") || p.endsWith("/cos/");
-  const p = curat(f.url);
-  if (p && !eCos(p)) return p;
-  const s = (f.snapshot && typeof f.snapshot === "object" ? f.snapshot : {}) as Record<string, unknown>;
-  for (const k of ["cart_full", "cart_items_full", "items", "cart_items"]) {
-    const arr = s[k];
-    if (!Array.isArray(arr) || !arr.length) continue;
-    const it = (arr[0] || {}) as Record<string, unknown>;
-    for (const c of ["page_path", "pagePath", "product_url", "productUrl", "url", "href"]) {
-      const q = curat(it[c]);
-      if (q && !eCos(q)) return q;
-    }
-  }
-  return null;
-}

@@ -7,16 +7,17 @@ import { useCallback, useEffect, useState } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import PanelOrders from "./PanelOrders";
+import PanelAbandoned from "./PanelAbandoned";
 
 interface Me {
   id: number; name: string; email: string; phone: string; slug: string; snep_code: string | null; store_url: string;
-  display_name: string; whatsapp: string; bio: string; photo_url: string;
+  display_name: string; whatsapp: string; bio: string; photo_url: string; has_password: boolean;
   team: { id: number; name: string; slug: string | null; approved_at: string | null }[];
   team_pending: number;
 }
 
 
-type Tab = "comenzi" | "link" | "profil" | "echipa";
+type Tab = "comenzi" | "abandonate" | "link" | "profil" | "echipa";
 
 
 export default function PanouPage() {
@@ -24,6 +25,8 @@ export default function PanouPage() {
   const [state, setState] = useState<"loading" | "login" | "in">("loading");
   const [tab, setTab] = useState<Tab>("comenzi");
   const [loginError, setLoginError] = useState("");
+  // cosuri abandonate nerezolvate: bulina de pe fila, ca in admin
+  const [abandonedCount, setAbandonedCount] = useState(0);
 
   const loadMe = useCallback(async () => {
     const r = await fetch("/api/panou/me", { cache: "no-store" });
@@ -44,6 +47,14 @@ export default function PanouPage() {
         });
     } else loadMe();
   }, [loadMe]);
+
+  useEffect(() => {
+    if (state !== "in") return;
+    fetch("/api/panou/abandoned", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (Array.isArray(d)) setAbandonedCount(d.filter((c: { resolved_at: string | null }) => !c.resolved_at).length); })
+      .catch(() => {});
+  }, [state]);
 
   const logout = async () => {
     await fetch("/api/panou/session", { method: "DELETE" });
@@ -68,11 +79,15 @@ export default function PanouPage() {
               <button type="button" className="panou__logout" onClick={logout}>Ieși</button>
             </div>
             <nav className="panou__tabs" aria-label="Secțiuni panou">
-              {([["comenzi", "Comenzi"], ["link", "Linkul meu"], ["profil", "Profil"], ["echipa", `Echipa (${me.team.length})`]] as [Tab, string][]).map(([k, l]) => (
-                <button key={k} type="button" className={`panou__tab${tab === k ? " panou__tab--on" : ""}`} onClick={() => setTab(k)}>{l}</button>
+              {([["comenzi", "Comenzi"], ["abandonate", "Coșuri abandonate"], ["link", "Linkul meu"], ["profil", "Profil"], ["echipa", `Echipa (${me.team.length})`]] as [Tab, string][]).map(([k, l]) => (
+                <button key={k} type="button" className={`panou__tab${tab === k ? " panou__tab--on" : ""}`} onClick={() => setTab(k)}>
+                  {l}
+                  {k === "abandonate" && abandonedCount > 0 && <span className="panou__tab-badge">{abandonedCount}</span>}
+                </button>
               ))}
             </nav>
             {tab === "comenzi" && <PanelOrders storeUrl={me.store_url} />}
+            {tab === "abandonate" && <PanelAbandoned storeUrl={me.store_url} onCount={setAbandonedCount} />}
             {tab === "link" && <ShareLink me={me} />}
             {tab === "profil" && <Profile me={me} onSaved={loadMe} />}
             {tab === "echipa" && <Team me={me} />}
@@ -85,7 +100,9 @@ export default function PanouPage() {
 }
 
 function Login({ initialError }: { initialError: string }) {
+  const [mode, setMode] = useState<"password" | "link">("password");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
@@ -95,6 +112,13 @@ function Login({ initialError }: { initialError: string }) {
     e.preventDefault();
     setBusy(true);
     setError("");
+    if (mode === "password") {
+      const r = await fetch("/api/panou/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
+      const j = await r.json().catch(() => ({}));
+      setBusy(false);
+      if (r.ok) window.location.reload(); else setError(j.error || "Nu am putut intra.");
+      return;
+    }
     const r = await fetch("/api/panou/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
@@ -109,13 +133,28 @@ function Login({ initialError }: { initialError: string }) {
         <p>Dacă adresa <strong>{email}</strong> aparține unui distribuitor aprobat, ți-am trimis pe email un link de intrare. Verifică și folderul Spam.</p>
       ) : (
         <form className="pd-form dist-form" onSubmit={submit}>
-          <p style={{ margin: 0 }}>Scrie adresa de email cu care te-ai înscris și îți trimitem un link de intrare, fără parolă.</p>
+          <p style={{ margin: 0 }}>
+            {mode === "password"
+              ? "Intră cu adresa de email cu care te-ai înscris și parola ta."
+              : "Scrie adresa de email cu care te-ai înscris și îți trimitem un link de intrare, fără parolă."}
+          </p>
           <div className="pd-form__row">
             <label htmlFor="p-email">Email</label>
-            <input id="p-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input id="p-email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
+          {mode === "password" && (
+            <div className="pd-form__row">
+              <label htmlFor="p-pass">Parola</label>
+              <input id="p-pass" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </div>
+          )}
           {error && <p className="pd-form__error" role="alert">{error}</p>}
-          <button type="submit" className="pd-form__submit" disabled={busy}>{busy ? "Se trimite..." : "Trimite-mi linkul"}</button>
+          <button type="submit" className="pd-form__submit" disabled={busy}>
+            {busy ? (mode === "password" ? "Se verifică..." : "Se trimite...") : mode === "password" ? "Intră" : "Trimite-mi linkul"}
+          </button>
+          <button type="button" className="panou__btn-sec panou__btn-sec--text" onClick={() => { setMode(mode === "password" ? "link" : "password"); setError(""); }}>
+            {mode === "password" ? "Nu ai parolă sau ai uitat-o? Primește un link de intrare pe email" : "Am parolă: intru cu email și parolă"}
+          </button>
           <p className="dist-form__note">Nu ești încă distribuitor? <a href="/devino-distribuitor">Înscrie-te aici</a>.</p>
         </form>
       )}
@@ -154,6 +193,59 @@ function ShareLink({ me }: { me: Me }) {
 }
 
 function Profile({ me, onSaved }: { me: Me; onSaved: () => void }) {
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      <ProfileForm me={me} onSaved={onSaved} />
+      <PasswordForm me={me} onSaved={onSaved} />
+    </div>
+  );
+}
+
+/** Parola de acces: intrare cu email + parola pe olivox.ro/admin, <magazin>.olivox.ro/admin sau /panou. */
+function PasswordForm({ me, onSaved }: { me: Me; onSaved: () => void }) {
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const mismatch = confirm.length > 0 && password !== confirm;
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password.length < 8) { setMsg({ ok: false, text: "Parola trebuie să aibă cel puțin 8 caractere." }); return; }
+    if (password !== confirm) { setMsg({ ok: false, text: "Cele două parole nu sunt la fel. Scrie-le din nou." }); return; }
+    setBusy(true);
+    const r = await fetch("/api/panou/password", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password, confirm }) });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (r.ok) { setPassword(""); setConfirm(""); setMsg({ ok: true, text: "Parola a fost salvată. De acum intri cu emailul și parola ta." }); onSaved(); }
+    else setMsg({ ok: false, text: j.error || "Nu am putut salva parola." });
+  };
+
+  return (
+    <form className="pd-form panou__card" onSubmit={save}>
+      <h2>Parola de acces</h2>
+      <p className="panou__muted" style={{ margin: 0 }}>
+        {me.has_password ? "Ai deja o parolă. O poți schimba aici." : "Setează-ți o parolă ca să intri oricând în panou, fără link pe email."}{" "}
+        Utilizatorul este adresa ta de email: <strong>{me.email}</strong>. Intri de pe <strong>olivox.ro/admin</strong>
+        {me.slug ? <>, <strong>{me.slug}.olivox.ro/admin</strong></> : null} sau <strong>olivox.ro/panou</strong>.
+      </p>
+      <input type="email" value={me.email} autoComplete="username" readOnly hidden />
+      <div className="pd-form__row">
+        <label htmlFor="pw-1">{me.has_password ? "Parola nouă" : "Parola"} (minim 8 caractere)</label>
+        <input id="pw-1" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
+      </div>
+      <div className="pd-form__row">
+        <label htmlFor="pw-2">Scrie parola încă o dată</label>
+        <input id="pw-2" type="password" autoComplete="new-password" minLength={8} required value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={mismatch} />
+      </div>
+      {mismatch && <p className="pd-form__error" role="alert">Parolele nu sunt la fel.</p>}
+      {msg && <p className={msg.ok ? "panou__ok" : "pd-form__error"} role="status">{msg.text}</p>}
+      <button type="submit" className="pd-form__submit" disabled={busy || mismatch}>{busy ? "Se salvează..." : "Salvează parola"}</button>
+    </form>
+  );
+}
+
+function ProfileForm({ me, onSaved }: { me: Me; onSaved: () => void }) {
   const [f, setF] = useState({ display_name: me.display_name, whatsapp: me.whatsapp, bio: me.bio, photo_url: me.photo_url });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);

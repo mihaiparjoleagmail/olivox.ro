@@ -2,7 +2,7 @@
 // cookie, sesiunile panoului (link pe email), emailurile catre distribuitor.
 // NU se importa din componente de client.
 
-import { createHash, randomBytes } from "crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { Resend } from "resend";
 import { supabaseAdmin as supabase } from "./supabase-admin";
 import { getSiteConfig } from "./site-config";
@@ -77,6 +77,46 @@ export async function createLoginToken(distributorId: number, hours = 24): Promi
   return token;
 }
 
+/** Sesiune noua de 30 de zile pentru panou; intoarce tokenul pentru cookie. */
+export async function createSession(distributorId: number): Promise<string | null> {
+  const session = randomBytes(32).toString("base64url");
+  const { error } = await supabase.from("distributor_sessions").insert({
+    token_hash: hash(session),
+    distributor_id: distributorId,
+    kind: "session",
+    expires_at: new Date(Date.now() + 30 * 86400_000).toISOString(),
+  });
+  return error ? null : session;
+}
+
+// ---------- parola (email + parola) ----------
+
+export const PASSWORD_MIN = 8;
+
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16);
+  return `scrypt$${salt.toString("base64url")}$${scryptSync(password, salt, 64).toString("base64url")}`;
+}
+
+export function verifyPassword(password: string, stored: string | null | undefined): boolean {
+  const [alg, salt, h] = String(stored || "").split("$");
+  if (alg !== "scrypt" || !salt || !h) return false;
+  const expected = Buffer.from(h, "base64url");
+  const actual = scryptSync(password, Buffer.from(salt, "base64url"), expected.length);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+/** Distribuitorul aprobat cu emailul si parola date, sau null. */
+export async function distributorByPassword(email: string, password: string): Promise<{ id: number } | null> {
+  const { data } = await supabase
+    .from("distributors").select("id, password_hash, status")
+    .eq("email", email.trim().toLowerCase()).eq("status", "approved").limit(1);
+  const d = data?.[0];
+  // verificam si cand nu exista contul, ca timpul de raspuns sa nu tradeze cine e distribuitor
+  const ok = verifyPassword(password, d?.password_hash || "scrypt$AAAAAAAAAAAAAAAAAAAAAA$AAAA");
+  return d && ok ? { id: d.id } : null;
+}
+
 /** Schimba linkul din email (o singura folosire) pe o sesiune de 30 de zile. */
 export async function exchangeLoginToken(token: string): Promise<string | null> {
   if (!token || token.length < 20) return null;
@@ -85,15 +125,7 @@ export async function exchangeLoginToken(token: string): Promise<string | null> 
     .eq("token_hash", hash(token)).eq("kind", "login").maybeSingle();
   if (!data || new Date(data.expires_at).getTime() < Date.now()) return null;
   await supabase.from("distributor_sessions").delete().eq("token_hash", hash(token));
-  const session = randomBytes(32).toString("base64url");
-  const { error } = await supabase.from("distributor_sessions").insert({
-    token_hash: hash(session),
-    distributor_id: data.distributor_id,
-    kind: "session",
-    expires_at: new Date(Date.now() + 30 * 86400_000).toISOString(),
-  });
-  if (error) return null;
-  return session;
+  return createSession(data.distributor_id);
 }
 
 /** Distribuitorul logat in panou (doar daca e inca aprobat), sau null. */

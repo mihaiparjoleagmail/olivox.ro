@@ -26,7 +26,8 @@ export async function GET(request: Request) {
     if (missing(error.message)) return NextResponse.json({ error: "missing_table" }, { status: 503 });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-  return NextResponse.json(data);
+  // fara hash-ul parolei; adminul vede doar daca distribuitorul si-a setat parola
+  return NextResponse.json((data || []).map(({ password_hash, ...r }) => ({ ...r, has_password: !!password_hash })));
 }
 
 export async function PATCH(request: Request) {
@@ -122,7 +123,8 @@ export async function PATCH(request: Request) {
       welcome = `Emailul de bun venit nu a plecat: ${e instanceof Error ? e.message : e}`;
     }
   }
-  return NextResponse.json({ ...data, welcome });
+  const { password_hash: _ph, ...safe } = data || {};
+  return NextResponse.json({ ...safe, welcome });
 }
 
 export async function DELETE(request: Request) {
