@@ -4535,6 +4535,7 @@ a.cart-row__name:hover { color: var(--color-primary); text-decoration: underline
 .cart-page__head .cart-page__title { margin: 0; }
 .cart-page__count { font-family: var(--font); font-size: 1rem; font-weight: 500; color: var(--color-text-muted); }
 .cart-link--head { margin-top: 0; }
+.cart-admin-note { margin: 8px 0 0; padding: 10px 14px; border: 1px solid #fde68a; border-radius: var(--radius-sm); background: #fffbeb; color: #92400e; font-size: 0.85rem; font-weight: 600; }
 .cart-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 .cart-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .cart-card__title {

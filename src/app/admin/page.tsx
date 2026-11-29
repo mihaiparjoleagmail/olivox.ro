@@ -117,6 +117,8 @@ type Tab = "dashboard" | "comenzi" | "abandonate" | "distribuitori" | "categorii
 
 interface AbandonedCart {
   id: number;
+  /** Coșul refăcut pe site, cu datele precompletate (din /api/admin/abandoned-carts). */
+  admin_link?: string;
   session_id: string;
   created_at: string;
   last_seen_at: string;
@@ -3463,7 +3465,11 @@ function AbandonedCartsPanel({ auth, onCountUpdate }: { auth: string; onCountUpd
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {!f.resolved_at && <button className="admin-add-btn" onClick={() => toggleResolved(f.id, false)} style={{ background: "#10b981", padding: "4px 10px", fontSize: "0.75rem" }}>Marcheaza rezolvat</button>}
                   {f.resolved_at && <button className="admin-inline-btn admin-inline-btn--text" onClick={() => toggleResolved(f.id, true)} style={{ fontSize: "0.75rem" }}>Redeschide</button>}
-                  <button className="admin-inline-btn admin-inline-btn--text" onClick={() => setExpandedId(isOpen ? null : f.id)} style={{ fontSize: "0.75rem" }}>{isOpen ? "Ascunde detalii" : "Detalii"}</button>
+                  {/* Detalii = coșul clientului pe site, cu produsele și datele precompletate (mod admin, vezi /cos). */}
+                  {f.admin_link && (
+                    <a className="admin-add-btn" href={f.admin_link} target="_blank" rel="noopener" style={{ padding: "4px 10px", fontSize: "0.75rem", textDecoration: "none" }}>Detalii</a>
+                  )}
+                  <button className="admin-inline-btn admin-inline-btn--text" onClick={() => setExpandedId(isOpen ? null : f.id)} style={{ fontSize: "0.75rem" }}>{isOpen ? "Ascunde datele tehnice" : "Date tehnice"}</button>
                   {f.url && (
                     <a className="admin-inline-btn admin-inline-btn--text" href={f.url} target="_blank" rel="noopener" style={{ fontSize: "0.75rem", textDecoration: "none" }}>Deschide pagina</a>
                   )}

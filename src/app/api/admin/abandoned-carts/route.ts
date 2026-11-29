@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
+import { recoveryToken } from "@/lib/cart-recovery";
+import { BASE_URL, storeUrl } from "@/lib/distributors-server";
 
 const ADMIN_USER = process.env.ADMIN_USER || "admin";
 const ADMIN_PASS = process.env.ADMIN_PASS || "olivox2026!";
@@ -20,7 +22,13 @@ export async function GET(request: Request) {
     .order("last_seen_at", { ascending: false })
     .limit(500);
   if (error) return NextResponse.json({ error: String(error) }, { status: 500 });
-  return NextResponse.json(data);
+  // „Detalii” din admin: coșul refăcut, cu datele precompletate, pe magazinul unde a fost lăsat.
+  // admin=1: fără statistici de recuperare și fără să se salveze din nou ca abandonat (vezi /cos).
+  const rows = (data || []).map((r) => {
+    const slug = r.snapshot && typeof r.snapshot.distributor_slug === "string" ? r.snapshot.distributor_slug : null;
+    return { ...r, admin_link: `${slug ? storeUrl(slug) : BASE_URL}/cos?recuperare=${recoveryToken(r.id)}&admin=1` };
+  });
+  return NextResponse.json(rows);
 }
 
 export async function PATCH(request: Request) {

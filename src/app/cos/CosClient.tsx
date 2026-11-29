@@ -37,6 +37,17 @@ function isValidBirthDate(value: string): boolean {
   return d <= new Date() && year >= 1900;
 }
 
+/** Tab deschis din admin („Detalii” la un coș abandonat): nu se salvează ca abandonat, fără analytics. */
+const ADMIN_VIEW_KEY = "olivox_admin_cart_view";
+function isAdminView(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return new URLSearchParams(window.location.search).get("admin") === "1" || sessionStorage.getItem(ADMIN_VIEW_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 interface Contact {
   name: string;
   phone: string;
@@ -84,6 +95,9 @@ export default function CosClient({
   const [thanksOpen, setThanksOpen] = useState(true);
   const closeThanks = useCallback(() => setThanksOpen(false), []);
   const sessionIdRef = useRef<string | null>(null);
+  const adminRef = useRef(isAdminView());
+  const [adminView, setAdminView] = useState(false);
+  useEffect(() => { setAdminView(adminRef.current); }, []);
   const submittedRef = useRef(false);
 
   const totals = computeCartTotals(cart.items, { shippingCost, shippingTiers });
@@ -102,7 +116,9 @@ export default function CosClient({
       setContactLoaded(true);
       return;
     }
-    const q = new URLSearchParams({ t: token, c: params.get("c") || "" });
+    const adminView = params.get("admin") === "1";
+    if (adminView) { try { sessionStorage.setItem(ADMIN_VIEW_KEY, "1"); } catch {} }
+    const q = new URLSearchParams({ t: token, c: params.get("c") || "", ...(adminView ? { admin: "1" } : {}) });
     fetch(`/api/orders/recuperare?${q}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { items?: Parameters<typeof addToCart>[0][]; contact?: Partial<Contact> } | null) => {
@@ -118,6 +134,7 @@ export default function CosClient({
         setContactLoaded(true);
         params.delete("recuperare");
         params.delete("c");
+        params.delete("admin");
         const rest = params.toString();
         window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
       });
@@ -143,7 +160,7 @@ export default function CosClient({
   // begin_checkout o data, cand cosul s-a incarcat si nu e gol.
   const checkoutTracked = useRef(false);
   useEffect(() => {
-    if (!cart.hydrated || checkoutTracked.current || cart.items.length === 0) return;
+    if (!cart.hydrated || checkoutTracked.current || cart.items.length === 0 || adminRef.current) return;
     checkoutTracked.current = true;
     trackEvent("begin_checkout", {
       currency,
@@ -199,7 +216,7 @@ export default function CosClient({
     };
   };
   const beaconRef = useRef<ReturnType<typeof buildBeacon>>(null);
-  beaconRef.current = success ? null : buildBeacon();
+  beaconRef.current = success || adminRef.current ? null : buildBeacon();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -362,6 +379,11 @@ export default function CosClient({
 
   return (
     <section className="cart-page">
+      {adminView && (
+        <p className="cart-admin-note" role="status">
+          Mod admin: coșul clientului, refăcut din „Coșuri abandonate”. Nu se salvează ca abandonat și nu se trimite nimic clientului.
+        </p>
+      )}
       <div className="cart-page__head">
         <h1 className="cart-page__title">Coșul tău <span className="cart-page__count">({totals.units} {totals.units === 1 ? "produs" : "produse"})</span></h1>
         <a href="/" className="cart-link cart-link--head">← Continuă cumpărăturile</a>

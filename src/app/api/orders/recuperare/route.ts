@@ -17,7 +17,7 @@ export async function GET(request: Request) {
 
   const { data: cart } = await supabase
     .from("abandoned_carts")
-    .select("id, customer_name, customer_phone, customer_email, product_id, snapshot")
+    .select("id, customer_name, customer_phone, customer_email, address, product_id, snapshot")
     .eq("id", id)
     .maybeSingle();
   if (!cart) return NextResponse.json({ error: "Coșul nu mai există" }, { status: 404 });
@@ -56,7 +56,8 @@ export async function GET(request: Request) {
     email: str(cart.customer_email),
     birthDate: str(snap.birth_date),
     postalCode: str(snap.postal_code),
-    strada: str(snap.strada),
+    // Coșurile vechi au doar adresa compusă: o punem pe strada, ca să se vadă.
+    strada: str(snap.strada) || (snap.judet_name ? "" : str(cart.address)),
     judetId: str(snap.judet_id),
     judetName: str(snap.judet_name),
     localitate: str(snap.localitate),
@@ -64,7 +65,7 @@ export async function GET(request: Request) {
 
   // Statistica: clientul a deschis linkul (canalul: c=e email, c=s SMS).
   const state = (snap.recovery || {}) as RecoveryState & { opened_via?: string };
-  if (!state.opened_at) {
+  if (!state.opened_at && url.searchParams.get("admin") !== "1") {
     const via = url.searchParams.get("c");
     await supabase.from("abandoned_carts")
       .update({ snapshot: { ...snap, recovery: { ...state, opened_at: new Date().toISOString(), opened_via: via === "s" ? "sms" : via === "e" ? "email" : "" } } })
