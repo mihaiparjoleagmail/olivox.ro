@@ -20,6 +20,12 @@ export interface SiteConfig {
   /** Eticheta afisata clientului pentru linia de transport (ex: "Curier", "Curier Sameday"). */
   shippingLabel: string;
   /**
+   * Admin comenzi: ascunde cardurile de livrare (AWB FanCourier/Sameday/Easybox)
+   * si factura FGO din detaliile comenzii, plus coloanele Factura si Curier din
+   * lista. Olivox nu livreaza si nu factureaza — o face Snep.
+   */
+  hideShippingInvoice: boolean;
+  /**
    * Slug-urile produselor din blocul "Cele mai vandute" de pe prima pagina, in
    * ordinea afisarii. Lista e curata manual — catalogul nu are date de vanzari,
    * iar sortarea automata dupa id scotea in fata ultimele produse importate
@@ -59,6 +65,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
   shippingCost: 60,
   shippingTiers: [],
   shippingLabel: "Curier",
+  hideShippingInvoice: true,
   featuredSlugs: [
     "olivox-40-2-sticle-de-1-litru",
     "burner",

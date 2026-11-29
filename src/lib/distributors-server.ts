@@ -6,7 +6,7 @@ import { createHash, randomBytes } from "crypto";
 import { Resend } from "resend";
 import { supabaseAdmin as supabase } from "./supabase-admin";
 import { getSiteConfig } from "./site-config";
-import { REF_COOKIE, SESSION_COOKIE, slugFromHost, type Distributor } from "./distributors";
+import { REF_COOKIE, SESSION_COOKIE, slugFromHost, MYSNEP_REGISTER_URL, GUIDE_PATH, type Distributor } from "./distributors";
 
 export const BASE_URL = "https://olivox.ro";
 export const storeUrl = (slug: string) => `https://${slug}.olivox.ro`;
@@ -154,14 +154,23 @@ const button = (href: string, text: string) =>
 export async function sendWelcomeEmail(d: { id: number; name: string; email: string; slug: string }) {
   const token = await createLoginToken(d.id, 24 * 7);
   const first = d.name.split(" ")[0] || d.name;
+  const phone = (await getSiteConfig()).phone;
   await send(d.email, `Bun venit în echipa Olivox, ${first}! Magazinul tău e gata`, `
 <h2 style="color:#2f4a36;margin:0 0 12px">★ Felicitări, ${esc(first)}!</h2>
 <p>Cererea ta a fost aprobată. Magazinul tău online este:</p>
 <p style="font-size:20px;font-weight:700"><a href="${storeUrl(d.slug)}" style="color:#b8873a">${d.slug}.olivox.ro</a></p>
+<div style="margin:20px 0;padding:16px 18px;border:2px solid #b8873a;border-radius:8px;background:#fbf7ee">
+<p style="margin:0 0 8px;font-weight:700;color:#2f4a36">Important: pentru a continua procesul de înscriere</p>
+<p style="margin:0 0 8px">trebuie să te înregistrezi și pe pagina mySnep, la adresa:<br/><a href="${MYSNEP_REGISTER_URL}" style="color:#b8873a;font-weight:700">www.mysnep.com/ro/400178409</a></p>
+<p style="margin:0 0 8px">Acolo apeși butonul <strong>„Vreau să mă înregistrez ca Responsabil”</strong>.</p>
+<p style="margin:0">Dacă nu reușești, facem împreună acest pas — răspunde la acest email${phone ? ` sau sună-ne la <a href="tel:${esc(phone)}" style="color:#2f4a36;font-weight:700">${esc(phone)}</a>` : " sau sună-ne"}.</p>
+</div>
 <p>Trimite acest link prietenilor, clienților și urmăritorilor tăi (Facebook, Instagram, TikTok, WhatsApp). Comenzile plasate prin el îți sunt atribuite timp de 30 de zile și îți vin pe email.</p>
 <p>În panoul tău vezi comenzile, le schimbi statusul și îți completezi profilul (poză, WhatsApp, câteva cuvinte despre tine):</p>
 ${button(`${BASE_URL}/panou?t=${token}`, "Intră în panoul meu")}
 <p style="font-size:13px;color:#6d7669">Linkul de mai sus e valabil 7 zile. După aceea intri oricând de pe <a href="${BASE_URL}/panou">olivox.ro/panou</a>, cu adresa ta de email.</p>
+<p>Înainte de prima vânzare, citește instrucțiunile pentru distribuitori: regulile de respectat, ce faci când primești o comandă, cum vorbești cu clientul și cum vinzi mai mult.</p>
+${button(`${BASE_URL}${GUIDE_PATH}`, "Citește instrucțiunile")}
 <p style="font-size:13px;color:#6d7669">Nu vinde produsele pe eMAG, OLX sau alte marketplace-uri — regulamentul Snep nu permite.</p>`);
 }
 

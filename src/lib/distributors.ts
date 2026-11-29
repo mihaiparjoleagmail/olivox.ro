@@ -67,3 +67,8 @@ export function slugFromHost(host: string): string | null {
   if (!m || m[1] === "www") return null;
   return slugProblem(m[1]) ? null : m[1];
 }
+
+/** Inregistrarea noului distribuitor ca Responsabil pe mySnep (sub codul Olivox). */
+export const MYSNEP_REGISTER_URL = "https://www.mysnep.com/ro/400178409";
+/** Ghidul distribuitorului (reguli, comenzi, comunicare). */
+export const GUIDE_PATH = "/instructiuni-distribuitor";

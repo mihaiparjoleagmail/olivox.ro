@@ -292,6 +292,8 @@ function parseAddress(o: Order) {
 // ===== ORDERS PANEL =====
 function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { auth: string; onCountUpdate: (n: number) => void; onOrdersLoaded: (orders: Order[]) => void; initialOrderId?: number | null }) {
   const config = useConfig();
+  // Setari > "Ascunde livrarea si factura": fara cardurile de curier/factura si fara coloanele lor.
+  const hideShip = !!config.hideShippingInvoice;
   const isDirectPage = !!initialOrderId;
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -426,7 +428,7 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
           </div>
         </div>
         <div className="ot-page__body">
-          <div className="admin-order__grid">
+          <div className="admin-order__grid" style={hideShip ? { gridTemplateColumns: "1fr" } : undefined}>
             <div className="admin-order__details">
               <OrderDetails order={order} auth={auth} onUpdate={fetchOrders} />
               {history.length > 0 && (
@@ -447,21 +449,23 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
                 ))}
               </div>
             </div>
-            <div className="admin-order__images">
-              <div>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <h3 style={{ margin: 0 }}>Livrare</h3>
-                    <span style={{ padding: "2px 10px", borderRadius: 20, fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.5px", color: "#fff", background: order.shipping_method === "fancourier" ? "#e94560" : "#0066cc" }}>
-                      {order.shipping_method === "easybox" ? "Easybox" : order.shipping_method === "sameday" ? "Sameday" : "FanCourier"}
-                    </span>
+            {!hideShip && (
+              <div className="admin-order__images">
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <h3 style={{ margin: 0 }}>Livrare</h3>
+                      <span style={{ padding: "2px 10px", borderRadius: 20, fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.5px", color: "#fff", background: order.shipping_method === "fancourier" ? "#e94560" : "#0066cc" }}>
+                        {order.shipping_method === "easybox" ? "Easybox" : order.shipping_method === "sameday" ? "Sameday" : "FanCourier"}
+                      </span>
+                    </div>
+                    <RambursField order={order} auth={auth} onUpdate={fetchOrders} />
                   </div>
-                  <RambursField order={order} auth={auth} onUpdate={fetchOrders} />
+                  <hr style={{ border: "none", borderTop: "1.5px solid var(--color-border)", margin: "12px 0" }} />
+                  <AwbSection order={order} auth={auth} onUpdate={fetchOrders} />
                 </div>
-                <hr style={{ border: "none", borderTop: "1.5px solid var(--color-border)", margin: "12px 0" }} />
-                <AwbSection order={order} auth={auth} onUpdate={fetchOrders} />
               </div>
-            </div>
+            )}
           </div>
         </div>
         {lightboxImg && (
@@ -539,8 +543,8 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
                   <th>Total</th>
                   <th>Adresa livrare</th>
                   <th>Comenzi</th>
-                  <th>Factura</th>
-                  <th>Curier</th>
+                  {!hideShip && <th>Factura</th>}
+                  {!hideShip && <th>Curier</th>}
                   <th>Origine</th>
                   <th></th>
                 </tr>
@@ -574,6 +578,7 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
                         <span>{addr.street}</span>
                       </td>
                       <td><ClientHistory history={history} onOpen={setExpandedId} /></td>
+                      {!hideShip && <>
                       <td>{order.fgo_numar ? (
                         <a href={order.fgo_link || "#"} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} style={{ fontSize: "0.72rem", fontWeight: 600, color: "var(--color-primary)", textDecoration: "none" }}>{order.fgo_serie} {order.fgo_numar}</a>
                       ) : <span className="ot-muted">-</span>}</td>
@@ -591,6 +596,7 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
                           <span style={{ fontSize: "0.58rem" }}>{order.awb_number}{order.awb_status ? `-${order.awb_status}` : ""}</span>
                         ) : null}
                       </td>
+                      </>}
                       <td className="ot-origin">{(() => {
                         try { const s = JSON.parse(order.order_source || "{}"); return s.label || "direct"; } catch { return order.order_source || "direct"; }
                       })()}</td>
@@ -624,7 +630,7 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
                     </div>
                   </div>
                   <div className="ot-modal__body">
-                    <div className="admin-order__grid">
+                    <div className="admin-order__grid" style={hideShip ? { gridTemplateColumns: "1fr" } : undefined}>
                       <div className="admin-order__details">
                         <OrderDetails order={order} auth={auth} onUpdate={fetchOrders} />
                         {history.length > 0 && (
@@ -645,21 +651,23 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
                           ))}
                         </div>
                       </div>
-                      <div className="admin-order__images">
-                        <div>
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                              <h3 style={{ margin: 0 }}>Livrare</h3>
-                              <span style={{ padding: "2px 10px", borderRadius: 20, fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.5px", color: "#fff", background: order.shipping_method === "fancourier" ? "#e94560" : "#0066cc" }}>
-                                {order.shipping_method === "easybox" ? "Easybox" : order.shipping_method === "sameday" ? "Sameday" : "FanCourier"}
-                              </span>
+                      {!hideShip && (
+                        <div className="admin-order__images">
+                          <div>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                <h3 style={{ margin: 0 }}>Livrare</h3>
+                                <span style={{ padding: "2px 10px", borderRadius: 20, fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.5px", color: "#fff", background: order.shipping_method === "fancourier" ? "#e94560" : "#0066cc" }}>
+                                  {order.shipping_method === "easybox" ? "Easybox" : order.shipping_method === "sameday" ? "Sameday" : "FanCourier"}
+                                </span>
+                              </div>
+                              <RambursField order={order} auth={auth} onUpdate={fetchOrders} />
                             </div>
-                            <RambursField order={order} auth={auth} onUpdate={fetchOrders} />
+                            <hr style={{ border: "none", borderTop: "1.5px solid var(--color-border)", margin: "12px 0" }} />
+                            <AwbSection order={order} auth={auth} onUpdate={fetchOrders} />
                           </div>
-                          <hr style={{ border: "none", borderTop: "1.5px solid var(--color-border)", margin: "12px 0" }} />
-                          <AwbSection order={order} auth={auth} onUpdate={fetchOrders} />
                         </div>
-                      </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1220,6 +1228,7 @@ Confirmați adresa de livrare și vă procesăm comanda rapid.`;
   const [siteBanca, setSiteBanca] = useState("");
   const [siteShipping, setSiteShipping] = useState(String(dc.shippingCost));
   const [siteShippingLabel, setSiteShippingLabel] = useState(dc.shippingLabel);
+  const [siteHideShip, setSiteHideShip] = useState(dc.hideShippingInvoice);
   const [siteShippingTiers, setSiteShippingTiers] = useState<{ minValue: string; cost: string }[]>(
     dc.shippingTiers.map((t) => ({ minValue: String(t.minValue), cost: String(t.cost) }))
   );
@@ -1240,6 +1249,7 @@ Confirmați adresa de livrare și vă procesăm comanda rapid.`;
           if (sc.productionCost) setSiteCost(String(sc.productionCost));
           if (sc.shippingCost != null) setSiteShipping(String(sc.shippingCost));
           if (sc.shippingLabel) setSiteShippingLabel(sc.shippingLabel);
+          if (typeof sc.hideShippingInvoice === "boolean") setSiteHideShip(sc.hideShippingInvoice);
           if (Array.isArray(sc.shippingTiers)) {
             setSiteShippingTiers(sc.shippingTiers.map((t: { minValue: number; cost: number }) => ({
               minValue: String(t.minValue ?? 0),
@@ -1319,6 +1329,7 @@ Confirmați adresa de livrare și vă procesăm comanda rapid.`;
           productPrice: Number(sitePrice), productionCost: Number(siteCost),
           shippingCost: Math.max(0, Number(siteShipping) || 0),
           shippingLabel: siteShippingLabel.trim() || dc.shippingLabel,
+          hideShippingInvoice: siteHideShip,
           shippingTiers: siteShippingTiers
             .map((t) => ({ minValue: Math.max(0, Number(t.minValue) || 0), cost: Math.max(0, Number(t.cost) || 0) }))
             .sort((a, b) => a.minValue - b.minValue),
@@ -1373,6 +1384,7 @@ Confirmați adresa de livrare și vă procesăm comanda rapid.`;
               <div className="admin-settings__field"><label>Cost productie (RON)</label><input type="number" value={siteCost} onChange={(e) => setSiteCost(e.target.value)} /></div>
               <div className="admin-settings__field"><label>Cost transport implicit (RON)</label><input type="number" min={0} value={siteShipping} onChange={(e) => setSiteShipping(e.target.value)} placeholder="30" /><small>Se foloseste doar daca nu se potriveste nicio plaja de mai jos. 0 = gratuit.</small></div>
               <div className="admin-settings__field"><label>Nume transport (eticheta)</label><input type="text" value={siteShippingLabel} onChange={(e) => setSiteShippingLabel(e.target.value)} placeholder="Curier" /><small>Apare in formular, email si pe factura (ex: Curier, Curier Sameday, Livrare easybox).</small></div>
+              <div className="admin-settings__field"><label>Comenzi in admin</label><div><input type="checkbox" checked={siteHideShip} onChange={(e) => setSiteHideShip(e.target.checked)} /> Ascunde livrarea si factura</div><small>Scoate cardurile de curier (AWB) si factura din detaliile comenzii si coloanele Factura si Curier din lista comenzilor.</small></div>
             </div>
           </div>
           <div className="admin-settings__section">

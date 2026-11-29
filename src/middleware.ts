@@ -22,6 +22,7 @@ const KNOWN_PREFIXES = [
   "/de-ce-snep",
   "/panou",
   "/devino-distribuitor",
+  "/instructiuni-distribuitor",
   "/ghid",
   "/brand",
   "/olivox-supliment-antioxidant",
