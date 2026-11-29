@@ -1,10 +1,13 @@
 "use client";
 
-import { useConfig } from "@/lib/use-config";
+import { useConfig, useStore } from "@/lib/use-config";
 import NewsletterCapture from "./NewsletterCapture";
 
 export default function Footer() {
   const c = useConfig();
+  // In magazinul unui distribuitor (ana.olivox.ro) contactul e al lui:
+  // c.phone / c.emailOrders vin deja cu datele lui (withStore in use-config).
+  const store = useStore();
 
   return (
     <footer className="site-footer">
@@ -50,7 +53,8 @@ export default function Footer() {
 
         <div className="footer-col">
           <h4>Contact</h4>
-          <p className="footer-detail"><a href={`tel:${c.phone}`}>{c.phone}</a></p>
+          {store && <p className="footer-detail"><strong>{store.name}</strong><br />distribuitor independent Snep</p>}
+          {c.phone && <p className="footer-detail"><a href={`tel:${c.phone}`}>{c.phone}</a></p>}
           <p className="footer-detail"><a href={`mailto:${c.emailOrders}`}>{c.emailOrders}</a></p>
         </div>
 

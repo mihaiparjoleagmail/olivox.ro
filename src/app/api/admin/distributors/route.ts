@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
 import { slugProblem, slugify } from "@/lib/distributors";
-import { sendLoginEmail, sendWelcomeEmail } from "@/lib/distributors-server";
+import { sendLoginEmail, sendWelcomeEmail, createLoginToken, BASE_URL } from "@/lib/distributors-server";
 
 const ADMIN_USER = process.env.ADMIN_USER || "admin";
 const ADMIN_PASS = process.env.ADMIN_PASS || "olivox2026!";
@@ -37,6 +37,17 @@ export async function PATCH(request: Request) {
 
   const { data: cur, error: curErr } = await supabase.from("distributors").select("*").eq("id", id).single();
   if (curErr || !cur) return NextResponse.json({ error: "Distribuitorul nu exista." }, { status: 404 });
+
+  // Link de intrare in panou, pentru copiat si trimis pe WhatsApp (o folosire, 7 zile).
+  if (body.action === "login_link") {
+    if (cur.status !== "approved") return NextResponse.json({ error: "Doar distribuitorii aprobați au panou." }, { status: 400 });
+    try {
+      const token = await createLoginToken(cur.id, 24 * 7);
+      return NextResponse.json({ ok: true, url: `${BASE_URL}/panou?t=${token}` });
+    } catch (e) {
+      return NextResponse.json({ error: `Linkul nu s-a putut genera: ${e instanceof Error ? e.message : e}` }, { status: 500 });
+    }
+  }
 
   // Doar retrimite linkul de intrare in panou.
   if (body.action === "send_login") {

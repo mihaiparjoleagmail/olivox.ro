@@ -96,6 +96,24 @@ export default function DistributorsPanel({ auth, onCountUpdate, focusId }: { au
     setMsg({ id: d.id, text: r.ok ? `Linkul de acces în panou a plecat la ${d.email}.` : j.error || "Eroare.", ok: r.ok });
   }
 
+  // Link de acces in panou (o folosire, 7 zile): generat la cerere, copiat in clipboard.
+  const [loginLink, setLoginLink] = useState<{ id: number; url: string; copied: boolean } | null>(null);
+  async function copyLoginLink(d: Distributor) {
+    setBusy(true);
+    const r = await fetch("/api/admin/distributors", {
+      method: "PATCH",
+      headers: { Authorization: auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ id: d.id, action: "login_link" }),
+    });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok || !j.url) { setMsg({ id: d.id, text: j.error || "Eroare.", ok: false }); return; }
+    let copied = false;
+    try { await navigator.clipboard.writeText(j.url); copied = true; } catch {}
+    setLoginLink({ id: d.id, url: j.url, copied });
+    setMsg(null);
+  }
+
   async function uploadPhoto(file: File) {
     if (!draft) return;
     setBusy(true);
@@ -233,11 +251,19 @@ export default function DistributorsPanel({ auth, onCountUpdate, focusId }: { au
                       {d.status !== "approved" && <button disabled={busy} className="admin-add-btn" style={{ background: "#10b981", padding: "6px 14px", fontSize: "0.8rem" }} onClick={() => save(d, "approved")}>✓ Aprobă</button>}
                       <button disabled={busy} className="admin-add-btn" style={{ padding: "6px 14px", fontSize: "0.8rem" }} onClick={() => save(d)}>Salvează</button>
                       {d.status === "approved" && <button disabled={busy} className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.8rem" }} onClick={() => sendLogin(d)}>✉ Trimite link de acces în panou</button>}
+                      {d.status === "approved" && <button disabled={busy} type="button" className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.95rem", lineHeight: 1 }} title="Copiază linkul de acces în panou (merge o singură dată, 7 zile)" aria-label="Copiază linkul de acces în panou" onClick={() => copyLoginLink(d)}>⧉</button>}
                       {d.status !== "rejected" && <button disabled={busy} className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.8rem" }} onClick={() => save(d, "rejected")}>Respinge</button>}
                       {d.status !== "pending" && <button disabled={busy} className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.8rem" }} onClick={() => save(d, "pending")}>Înapoi la „De aprobat”</button>}
                       <button className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.8rem" }} onClick={() => { setOpenId(null); setDraft(null); }}>Închide</button>
                       <button className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.8rem", color: "#dc2626", marginLeft: "auto" }} onClick={() => remove(d)}>Șterge</button>
                     </div>
+                    {loginLink?.id === d.id && (
+                      <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: "0.8rem" }}>
+                        <input readOnly value={loginLink.url} onFocus={(e) => e.target.select()} style={{ ...inp, width: "auto", flex: "1 1 320px", fontFamily: "monospace", fontSize: "0.75rem" }} />
+                        <button type="button" className="admin-inline-btn admin-inline-btn--text" style={{ fontSize: "0.95rem" }} title="Copiază" onClick={() => { navigator.clipboard.writeText(loginLink.url).then(() => setLoginLink({ ...loginLink, copied: true })).catch(() => {}); }}>⧉</button>
+                        <span style={{ color: loginLink.copied ? "#059669" : "var(--color-text-muted)" }}>{loginLink.copied ? "Copiat. " : ""}Linkul merge o singură dată, 7 zile. Nu-l deschide tu, că se consumă.</span>
+                      </div>
+                    )}
                     {msg?.id === d.id && <div style={{ gridColumn: "1 / -1", fontSize: "0.82rem", color: msg.ok ? "#059669" : "#dc2626" }}>{msg.text}</div>}
                     {d.consent_at && <div style={{ gridColumn: "1 / -1", fontSize: "0.72rem", color: "var(--color-text-muted)" }}>Acord GDPR dat la {fmt(d.consent_at)}{d.approved_at ? ` · aprobat la ${fmt(d.approved_at)}` : ""}</div>}
                   </div>

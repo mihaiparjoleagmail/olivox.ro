@@ -64,14 +64,18 @@ export default function Header() {
       {store && (
         <div className="store-strip">
           <div className="store-strip__inner">
-            {store.photo_url ? <img src={store.photo_url} alt="" className="store-strip__photo" width={36} height={36} /> : <span className="store-strip__photo store-strip__photo--empty" aria-hidden="true">★</span>}
-            <span className="store-strip__text">
-              <strong>{store.name}</strong>
-              <small>distribuitor independent Snep · te ajut cu comanda</small>
-            </span>
+            <div className="store-strip__who">
+              {store.photo_url ? <img src={store.photo_url} alt="" className="store-strip__photo" width={36} height={36} /> : <span className="store-strip__photo store-strip__photo--empty" aria-hidden="true">★</span>}
+              <span className="store-strip__text">
+                <strong>{store.name}</strong>
+                <small>distribuitor independent Snep · te ajut cu comanda</small>
+              </span>
+            </div>
             {storeWa && (
               <a className="store-strip__wa" href={`https://wa.me/${storeWa}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
             )}
+            {/* coloana goala din dreapta: tine butonul WhatsApp exact pe centru */}
+            <span className="store-strip__spacer" aria-hidden="true" />
           </div>
         </div>
       )}
