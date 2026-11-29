@@ -19,9 +19,10 @@ export async function GET(request: Request) {
   return NextResponse.json((data || []).map((o) => ({
     id: o.id, created_at: o.created_at, status: o.status,
     customer_name: o.customer_name, customer_phone: o.customer_phone, customer_email: o.customer_email,
-    address: o.address, postal_code: o.postal_code, birth_date: o.birth_date, observations: o.observations,
+    address: o.address, county: o.county, localitate: o.localitate, strada: o.strada, postal_code: o.postal_code, birth_date: o.birth_date, observations: o.observations,
     product_name: o.product_name, quantity: o.quantity, items: o.items,
     order_value: o.order_value, shipping_cost: o.shipping_cost, shipping_method: o.shipping_method,
+    order_source: o.order_source,
     awb: o.fan_awb || o.sd_awb || o.eb_awb || o.awb_number || null,
   })));
 }

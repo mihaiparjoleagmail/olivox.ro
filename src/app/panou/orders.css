@@ -1,0 +1,520 @@
+/* Tabelul si fisa comenzii din panoul distribuitorului: aceleasi stiluri ca in
+   admin, copiate din src/app/admin/admin.css (regulile .ot*, .ord-head*,
+   .admin-order__*, .admin-status-btn*, .client-history). Adminul are bundle CSS
+   separat, de aceea nu se pot importa direct. Schimbi acolo -> schimbi si aici. */
+.client-history {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.client-history span {
+  font-size: 0.68rem;
+  padding: 1px 5px;
+  background: var(--color-bg);
+  border-radius: 3px;
+  cursor: default;
+}
+.admin-order__awb-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.admin-order__awb {
+  font-size: 0.7rem;
+  color: var(--color-text-muted);
+  font-family: monospace;
+}
+.ot-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.ot-search {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+  font-family: var(--font);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  outline: none;
+  background: var(--color-bg);
+}
+.ot-search:focus { border-color: var(--color-accent); }
+.ot-status-filters {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.ot-sf {
+  padding: 3px 8px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  font-family: var(--font);
+  border: 1px solid var(--color-border);
+  border-radius: 100px;
+  background: var(--color-surface);
+  cursor: pointer;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.ot-sf--active { border-color: transparent; color: #fff; }
+.ot-wrap {
+  overflow-x: auto;
+}
+.ot {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+.ot th {
+  text-align: left;
+  padding: 6px 6px;
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-muted);
+  border-bottom: 2px solid var(--color-border);
+  white-space: nowrap;
+  font-weight: 700;
+}
+.ot-sortable { cursor: pointer; }
+.ot-sortable:hover { color: var(--color-accent); }
+.ot td {
+  padding: 5px 6px;
+  border-bottom: 1.5px solid #e5e7eb;
+  vertical-align: top;
+}
+.ot tbody tr { cursor: pointer; transition: background 0.1s; }
+.ot tbody tr:hover { background: #f9fafb; }
+.ot-row--expanded { background: #f0f4ff !important; }
+.ot-cmd {
+  min-width: 90px;
+}
+.ot-cmd strong,
+.ot-cmd span {
+  display: block;
+}
+.ot-cmd strong { font-size: 0.75rem; }
+.ot-cmd span { font-size: 0.65rem; color: var(--color-text-muted); }
+.ot-date {
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+.ot-date span {
+  display: block;
+}
+.ot-date .ot-badge {
+  margin-top: 3px;
+}
+.ot-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 100px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: #fff;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ot-addr {
+  font-size: 0.65rem;
+  color: var(--color-text-muted);
+  max-width: 140px;
+}
+.ot-addr span {
+  display: block;
+}
+.ot-curier {
+  
+  flex-direction: column;
+  gap: 0;
+  font-size: 0.65rem;
+}
+.ot-curier span { white-space: nowrap; display: block; }
+.ot-shipping-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+.ot-green { color: #10b981; font-weight: 600; }
+.ot-red { color: #dc2626; font-weight: 600; }
+.ot-total { font-size: 0.75rem; white-space: nowrap; }
+.ot-muted { color: var(--color-text-muted); font-size: 0.65rem; }
+.ot-origin {
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.ot-del {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  padding: 2px 4px;
+  opacity: 0.4;
+  transition: opacity 0.15s;
+}
+.ot-del:hover { opacity: 1; color: #dc2626; }
+.ot-page {
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.ot-page__header {
+  display: flex;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ot-page__header h2 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.ot-page__header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.ot-page__body {
+  padding: 20px;
+}
+.ot-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fadeIn 0.15s ease;
+}
+.ot-modal {
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  width: 100%;
+  max-width: 900px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+  animation: slideUp 0.2s ease;
+}
+.ot-modal__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border);
+  position: sticky;
+  top: 0;
+  background: var(--color-surface);
+  z-index: 1;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ot-modal__header h2 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.ot-modal__header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.admin-status-btns--header {
+  display: none;
+}
+.admin-status-btns--mobile {
+  display: flex;
+}
+@media (min-width: 768px) {
+  .admin-status-btns--header {
+    display: flex;
+  }
+  .admin-status-btns--mobile {
+    display: none !important;
+  }
+}
+.ot-modal__close {
+  background: none;
+  border: none;
+  font-size: 1.2rem;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  padding: 4px 8px;
+}
+.ot-modal__body {
+  padding: 16px;
+  overflow-x: hidden;
+}
+.ot-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.ot-history-item {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  font-family: var(--font);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s;
+}
+.ot-history-item:hover {
+  background: #e8ecf4;
+}
+.ot-sf--all {
+  background: var(--color-primary);
+  color: #fff;
+  border-color: var(--color-primary);
+}
+.admin-order__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.admin-order__header:hover {
+  background: var(--color-bg);
+}
+.admin-order__id {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  min-width: 50px;
+}
+.admin-order__info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.admin-order__info strong {
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-order__info span {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+.admin-order__status {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.admin-order__date {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.admin-order__delete {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  opacity: 0.4;
+  transition: opacity 0.15s;
+}
+.admin-order__delete:hover {
+  opacity: 1;
+}
+.admin-order__delete svg {
+  width: 18px;
+  height: 18px;
+  color: #dc2626;
+}
+.admin-order__body {
+  border-top: 1px solid var(--color-border);
+  padding: 20px;
+  animation: slideUp 0.2s ease;
+}
+.admin-order__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
+@media (min-width: 768px) {
+  .admin-order__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.admin-order__details h3,
+.admin-order__images h3 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-muted);
+  margin-bottom: 12px;
+}
+.admin-order__details table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.admin-order__details table {
+  width: 100%;
+  table-layout: fixed;
+  word-break: break-word;
+}
+.admin-order__details td {
+  padding: 6px 0;
+  font-size: 0.82rem;
+  border-bottom: 1px solid #f3f4f6;
+  vertical-align: top;
+}
+.admin-order__details td:first-child {
+  width: 80px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.admin-order__details a {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+.admin-status-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.admin-status-btn {
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-family: var(--font);
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--color-bg);
+  color: var(--color-text);
+  transition: all 0.15s;
+  text-transform: uppercase;
+}
+.admin-status-btn--active {
+  border-color: transparent;
+}
+@media (max-width: 768px) {
+  .ot-modal {
+    max-width: 100% !important;
+    max-height: 95vh;
+    border-radius: 8px;
+  }
+  .ot-modal-overlay {
+    padding: 8px;
+  }
+  .ot-modal__header {
+    padding: 10px 14px;
+  }
+  .ot-modal__body {
+    padding: 10px !important;
+  }
+  .admin-order__grid {
+    grid-template-columns: 1fr !important;
+  }
+  .ot-page__header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ot-page__header h2 {
+    font-size: 0.85rem;
+  }
+  .ot-page__header-right,
+  .ot-modal__header-right .admin-status-btns {
+    display: none !important;
+  }
+}
+@media (min-width: 768px) {
+  .ot-page {
+    max-width: 100%;
+  }
+}
+.ord-head {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.ord-head__thumb {
+  
+  align-self: stretch;
+  width: 74px;
+  min-width: 74px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+}
+.ord-head__col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+.ord-head__name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  text-decoration: none;
+  line-height: 1.2;
+}
+.ord-head__name:hover { text-decoration: underline; }
+.ord-head__sku { font-size: 0.75rem; color: var(--color-text-muted); }
+.ord-head__sku a { color: var(--color-accent); font-weight: 700; }
+.ord-head__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+}
+.ord-head__row h3 { margin: 0; }
+
+/* Coloana din dreapta a fisei: actiuni catre client + pasii comenzii (doar in panou). */
+.panou-actions { display: grid; gap: 8px; align-content: start; }
+.panou-actions h3 { margin: 6px 0 2px; }
+.panou-actions__btn { display: block; width: 100%; text-align: left; padding: 10px 12px; border: 1.5px solid var(--color-border); border-radius: var(--radius-sm, 8px); background: var(--color-surface); color: var(--color-primary); font: inherit; font-size: 0.85rem; font-weight: 600; text-decoration: none; cursor: pointer; box-sizing: border-box; }
+.panou-actions__btn:hover { border-color: var(--color-accent); }
+.panou-actions__btn--wa { background: #25d366; border-color: #25d366; color: #fff; }
+.panou-actions__btn--wa:hover { background: #1ebe5a; border-color: #1ebe5a; }
+.panou-actions__steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 0.85rem; line-height: 1.5; }
+.panou-actions__steps li.is-done { color: var(--color-text-muted); text-decoration: line-through; }
+.panou-actions__link { font-size: 0.82rem; color: var(--color-accent); font-weight: 700; text-decoration: none; }
+.ot-modal .ord-head__row h3 { margin: 0; }
+/* Ca in admin: titlul fisei cu fontul sans si cifre aliniate (serif-ul site-ului are cifre de stil vechi). */
+.ot-modal h2, .ot-modal h3 { font-family: var(--font); font-weight: 700; letter-spacing: -0.01em; color: var(--color-text); }
+.ot-modal, .ot { font-variant-numeric: lining-nums tabular-nums; }

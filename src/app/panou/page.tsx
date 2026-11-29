@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import PanelOrders from "./PanelOrders";
 
 interface Me {
   id: number; name: string; email: string; phone: string; slug: string; snep_code: string | null; store_url: string;
@@ -13,20 +14,10 @@ interface Me {
   team: { id: number; name: string; slug: string | null; approved_at: string | null }[];
   team_pending: number;
 }
-interface OrderItem { product_name: string; quantity: number; line_total?: number }
-interface PanelOrder {
-  id: number; created_at: string; status: string; customer_name: string; customer_phone: string; customer_email: string;
-  address: string; postal_code?: string; birth_date?: string; observations?: string; product_name: string; quantity: number;
-  items?: OrderItem[] | null; order_value?: number; shipping_cost?: number; awb?: string | null;
-}
 
-const STATUSES = ["in procesare", "finalizata", "livrat", "anulata", "retur"];
-const STATUS_LABEL: Record<string, string> = { "in procesare": "Nouă / în lucru", finalizata: "Plătită / confirmată", livrat: "Livrată", anulata: "Anulată", retur: "Retur" };
-const STATUS_COLOR: Record<string, string> = { "in procesare": "#f59e0b", finalizata: "#10b981", livrat: "#059669", anulata: "#6b7280", retur: "#dc2626" };
 
 type Tab = "comenzi" | "link" | "profil" | "echipa";
 
-const wa = (phone: string) => phone.replace(/\D/g, "").replace(/^0/, "40");
 
 export default function PanouPage() {
   const [me, setMe] = useState<Me | null>(null);
@@ -45,7 +36,9 @@ export default function PanouPage() {
       // linkul din email: il schimbam pe sesiune si il scoatem din bara de adresa
       fetch("/api/panou/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t }) })
         .then(async (r) => {
-          window.history.replaceState({}, "", "/panou");
+          // pastram ?comanda=ID (linkul din emailul de comanda noua deschide fisa ei)
+          const c = new URLSearchParams(window.location.search).get("comanda");
+          window.history.replaceState({}, "", c ? `/panou?comanda=${encodeURIComponent(c)}` : "/panou");
           if (!r.ok) setLoginError((await r.json().catch(() => ({}))).error || "Linkul nu mai e valabil.");
           loadMe();
         });
@@ -79,7 +72,7 @@ export default function PanouPage() {
                 <button key={k} type="button" className={`panou__tab${tab === k ? " panou__tab--on" : ""}`} onClick={() => setTab(k)}>{l}</button>
               ))}
             </nav>
-            {tab === "comenzi" && <Orders />}
+            {tab === "comenzi" && <PanelOrders />}
             {tab === "link" && <ShareLink me={me} />}
             {tab === "profil" && <Profile me={me} onSaved={loadMe} />}
             {tab === "echipa" && <Team me={me} />}
@@ -126,87 +119,6 @@ function Login({ initialError }: { initialError: string }) {
           <p className="dist-form__note">Nu ești încă distribuitor? <a href="/devino-distribuitor">Înscrie-te aici</a>.</p>
         </form>
       )}
-    </div>
-  );
-}
-
-function Orders() {
-  const [orders, setOrders] = useState<PanelOrder[] | null>(null);
-  const [open, setOpen] = useState<number | null>(null);
-  const [filter, setFilter] = useState("");
-  const [err, setErr] = useState("");
-
-  const load = useCallback(async () => {
-    const r = await fetch("/api/panou/orders", { cache: "no-store" });
-    setOrders(r.ok ? await r.json() : []);
-  }, []);
-  useEffect(() => { load(); }, [load]);
-
-  const setStatus = async (id: number, status: string) => {
-    setErr("");
-    const r = await fetch("/api/panou/orders", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, status }) });
-    if (!r.ok) { setErr((await r.json().catch(() => ({}))).error || "Nu am putut schimba statusul."); return; }
-    setOrders((o) => (o || []).map((x) => (x.id === id ? { ...x, status } : x)));
-  };
-
-  if (!orders) return <p className="panou__muted">Se încarcă comenzile...</p>;
-  if (!orders.length) {
-    return (
-      <div className="panou__empty">
-        <p><strong>Nicio comandă încă.</strong></p>
-        <p>Comenzile plasate prin magazinul tău (sau în 30 de zile după ce cineva l-a deschis) apar aici și îți vin pe email. Trimite linkul din fila „Linkul meu”.</p>
-      </div>
-    );
-  }
-  const shown = filter ? orders.filter((o) => o.status === filter) : orders;
-  return (
-    <div>
-      <div className="panou__filters">
-        <button type="button" className={`panou__chip${!filter ? " panou__chip--on" : ""}`} onClick={() => setFilter("")}>Toate ({orders.length})</button>
-        {STATUSES.map((s) => {
-          const c = orders.filter((o) => o.status === s).length;
-          return c ? <button key={s} type="button" className="panou__chip" style={filter === s ? { background: STATUS_COLOR[s], color: "#fff" } : {}} onClick={() => setFilter(s)}>{STATUS_LABEL[s]} ({c})</button> : null;
-        })}
-      </div>
-      {err && <p className="pd-form__error" role="alert">{err}</p>}
-      <div className="panou__orders">
-        {shown.map((o) => {
-          const items: OrderItem[] = Array.isArray(o.items) && o.items.length ? o.items : [{ product_name: o.product_name, quantity: o.quantity }];
-          const isOpen = open === o.id;
-          return (
-            <article key={o.id} className="panou__order">
-              <button type="button" className="panou__order-head" onClick={() => setOpen(isOpen ? null : o.id)} aria-expanded={isOpen}>
-                <strong>#{o.id}</strong>
-                <span>{o.customer_name}</span>
-                <span className="panou__badge" style={{ background: STATUS_COLOR[o.status] || "#6b7280" }}>{STATUS_LABEL[o.status] || o.status}</span>
-                <span className="panou__order-total">{o.order_value} RON</span>
-                <span className="panou__muted panou__order-date">{new Date(o.created_at).toLocaleDateString("ro-RO")}</span>
-              </button>
-              {isOpen && (
-                <div className="panou__order-body">
-                  <div className="panou__contact">
-                    <a href={`tel:${o.customer_phone}`}>📞 {o.customer_phone}</a>
-                    <a href={`https://wa.me/${wa(o.customer_phone)}`} target="_blank" rel="noopener">WhatsApp</a>
-                    {o.customer_email && <a href={`mailto:${o.customer_email}`}>✉ {o.customer_email}</a>}
-                  </div>
-                  <ul className="panou__items">
-                    {items.map((it, i) => <li key={i}>{it.product_name} × {it.quantity}{it.line_total ? ` — ${it.line_total} RON` : ""}</li>)}
-                    <li className="panou__muted">Transport: {o.shipping_cost ? `${o.shipping_cost} RON` : "gratuit"} · <strong>Total: {o.order_value} RON</strong></li>
-                  </ul>
-                  <p className="panou__addr">{o.address}{o.postal_code ? `, ${o.postal_code}` : ""}{o.birth_date ? ` · născut(ă) ${o.birth_date}` : ""}</p>
-                  {o.observations && <p className="panou__muted">Observații: {o.observations}</p>}
-                  {o.awb && <p className="panou__muted">AWB: {o.awb}</p>}
-                  <div className="panou__statuses">
-                    {STATUSES.map((s) => (
-                      <button key={s} type="button" className="panou__chip" style={o.status === s ? { background: STATUS_COLOR[s], color: "#fff" } : {}} onClick={() => setStatus(o.id, s)}>{STATUS_LABEL[s]}</button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </article>
-          );
-        })}
-      </div>
     </div>
   );
 }

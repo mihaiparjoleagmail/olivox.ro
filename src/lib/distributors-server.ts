@@ -206,5 +206,5 @@ ${o.birth_date ? `<tr><td style="padding:4px 0;color:#6d7669">Data nașterii</td
 <tr><td style="padding:4px 0;color:#6d7669">Adresa</td><td>${esc(o.address)}${o.postal_code ? `, ${esc(o.postal_code)}` : ""}</td></tr>
 ${o.observations ? `<tr><td style="padding:4px 0;color:#6d7669">Observații</td><td>${esc(o.observations)}</td></tr>` : ""}
 </table>
-${button(`${BASE_URL}/panou`, "Vezi comanda în panou")}`);
+${button(`${BASE_URL}/panou?comanda=${o.order_id}`, "Vezi comanda în panou")}`);
 }
