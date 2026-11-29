@@ -96,8 +96,13 @@ async function routeRequest(req: NextRequest): Promise<NextResponse> {
 
 // Magazinele distribuitorilor: ana.olivox.ro (sau un link olivox.ro/...?ref=ana)
 // serveste acelasi site; tinem minte 30 de zile al cui e clientul, ca o comanda
-// plasata mai tarziu sa-i fie atribuita. Subdomeniile nu se indexeaza (acelasi
-// continut ca olivox.ro; canonical-ul arata deja spre olivox.ro).
+// plasata mai tarziu sa-i fie atribuita.
+//
+// SEO: subdomeniile NU primesc noindex. Fiecare pagina are canonical spre
+// aceeasi adresa de pe olivox.ro, deci Google le trateaza ca duplicate ale
+// olivox.ro si muta pe olivox.ro tot ce primesc (linkuri, semnale). Cu noindex,
+// Google arunca pagina si ignora canonical-ul — linkurile distribuitorilor nu
+// mai ajutau olivox.ro.
 export async function middleware(req: NextRequest) {
   const res = await routeRequest(req);
   const hostSlug = slugFromHost(req.headers.get("host") || "");
@@ -112,7 +117,6 @@ export async function middleware(req: NextRequest) {
       ...(prod ? { domain: ".olivox.ro", secure: true } : {}),
     });
   }
-  if (hostSlug) res.headers.set("X-Robots-Tag", "noindex, follow");
   return res;
 }
 

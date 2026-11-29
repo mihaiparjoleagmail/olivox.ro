@@ -115,8 +115,23 @@ export function trackEvent(name: string, payload: Record<string, unknown> = {}) 
   }
 }
 
+/**
+ * Adresa paginii asa cum o raportam in GA: pe un magazin de distribuitor
+ * (ana.olivox.ro/x) devine olivox.ro/x, ca traficul subdomeniilor sa fie
+ * traficul olivox.ro. Magazinul ramane in parametrul `distributor_store`.
+ */
+export function analyticsLocation(): { page_location: string; distributor_store?: string } {
+  const { protocol, hostname, pathname, search, hash } = window.location;
+  const m = hostname.match(/^([a-z0-9-]+)\.olivox\.ro$/i);
+  if (!m || m[1].toLowerCase() === "www") return { page_location: window.location.href };
+  return { page_location: `${protocol}//olivox.ro${pathname}${search}${hash}`, distributor_store: m[1].toLowerCase() };
+}
+
 export function trackPageView(url?: string) {
   if (typeof window === "undefined") return;
   const location = url || window.location.pathname + window.location.search;
-  trackEvent("page_view", { page_path: location, page_location: window.location.href });
+  const loc = analyticsLocation();
+  // si evenimentele de dupa (add_to_cart, purchase...) poarta adresa de pe olivox.ro
+  try { w().gtag?.("set", loc); } catch {}
+  trackEvent("page_view", { page_path: location, ...loc });
 }
