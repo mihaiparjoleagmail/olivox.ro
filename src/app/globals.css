@@ -4659,7 +4659,11 @@ a.cart-row__name:hover { color: var(--color-primary); text-decoration: underline
 /* ===== Panoul distribuitorului (/panou) ===== */
 .panou { max-width: 900px; margin: 0 auto; padding: 28px 0 72px; }
 /* Pe desktop panoul e lat cat headerul: .site-header iese cu -24px din .page-wrapper. */
-@media (min-width: 768px) { .panou { max-width: none; margin: 0 -24px; } }
+/* In bara de admin panoul ocupa toata rama .admin-wrap (nu mai e in .page-wrapper). */
+.panou-admin .panou { max-width: none; margin: 0; padding: 4px 0 48px; }
+.panou-admin__who { font-size: 0.8rem; font-weight: 700; color: var(--color-accent); white-space: nowrap; padding: 0 6px; }
+.panou-login__alt { margin: 12px 0 0 !important; font-size: 0.8rem !important; }
+.panou-login__alt a { color: var(--color-accent); }
 .panou h1 { font-family: var(--font-display, var(--font)); color: var(--color-primary); font-size: clamp(1.4rem, 3vw, 2rem); margin: 8px 0 6px; }
 .panou h2 { color: var(--color-primary); font-size: 1.2rem; margin: 0 0 10px; }
 .panou h3 { color: var(--color-primary); font-size: 1rem; margin: 20px 0 8px; }

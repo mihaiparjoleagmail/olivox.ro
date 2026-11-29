@@ -4,8 +4,6 @@
 // lui (cu status), linkul de distribuit, profilul magazinului, echipa.
 
 import { useCallback, useEffect, useState } from "react";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import PanelOrders from "./PanelOrders";
 import PanelAbandoned from "./PanelAbandoned";
 import PanelStats from "./PanelStats";
@@ -63,40 +61,38 @@ export default function PanouPage() {
     setState("login");
   };
 
+  // Ca adminul general: fara headerul si footerul site-ului, bara proprie cu file sus.
+  if (state === "loading") return <div className="admin-login-wrap"><p className="panou__muted">Se încarcă...</p></div>;
+  if (state === "login" || !me) return <Login initialError={loginError} />;
+
+  const tabs: [Tab, string][] = [["comenzi", "Comenzi"], ["abandonate", "Abandonate"], ["link", "Linkul meu"], ["statistici", "Statistici"], ["profil", "Profil"], ["echipa", `Echipa (${me.team.length})`]];
   return (
-    <div className="page-wrapper">
-      <Header />
+    <div className="admin-wrap panou-admin">
+      <div className="admin-topbar">
+        <a href={me.store_url || "/"} className="admin-tab-icon" title="Magazinul meu" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="18" height="18"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+        </a>
+        <div className="admin-tabs">
+          {tabs.map(([k, l]) => (
+            <button key={k} type="button" className={`admin-tab ${tab === k ? "admin-tab--active" : ""}`} onClick={() => setTab(k)}>
+              {l}
+              {k === "abandonate" && abandonedCount > 0 && <span className="admin-tab__badge" style={{ background: "#f59e0b" }}>{abandonedCount}</span>}
+            </button>
+          ))}
+        </div>
+        <span className="panou-admin__who" title={me.email}>★ {(me.display_name || me.name).split(" ")[0]}</span>
+        <button type="button" className="admin-tab-icon" onClick={logout} title="Ieși">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="18" height="18"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        </button>
+      </div>
       <main className="panou">
-        {state === "loading" && <p className="panou__muted">Se încarcă...</p>}
-        {state === "login" && <Login initialError={loginError} />}
-        {state === "in" && me && (
-          <>
-            <div className="panou__head">
-              <div>
-                <div className="eyebrow">★ Panoul distribuitorului</div>
-                <h1>Bună, {(me.display_name || me.name).split(" ")[0]}!</h1>
-                {me.store_url && <a href={me.store_url} target="_blank" rel="noopener" className="panou__store">{me.slug}.olivox.ro ↗</a>}
-              </div>
-              <button type="button" className="panou__logout" onClick={logout}>Ieși</button>
-            </div>
-            <nav className="panou__tabs" aria-label="Secțiuni panou">
-              {([["comenzi", "Comenzi"], ["abandonate", "Coșuri abandonate"], ["link", "Linkul meu"], ["statistici", "Statistici"], ["profil", "Profil"], ["echipa", `Echipa (${me.team.length})`]] as [Tab, string][]).map(([k, l]) => (
-                <button key={k} type="button" className={`panou__tab${tab === k ? " panou__tab--on" : ""}`} onClick={() => setTab(k)}>
-                  {l}
-                  {k === "abandonate" && abandonedCount > 0 && <span className="panou__tab-badge">{abandonedCount}</span>}
-                </button>
-              ))}
-            </nav>
-            {tab === "comenzi" && <PanelOrders storeUrl={me.store_url} />}
-            {tab === "abandonate" && <PanelAbandoned storeUrl={me.store_url} onCount={setAbandonedCount} />}
-            {tab === "link" && <ShareLink me={me} />}
-            {tab === "statistici" && <PanelStats />}
-            {tab === "profil" && <Profile me={me} onSaved={loadMe} />}
-            {tab === "echipa" && <Team me={me} />}
-          </>
-        )}
+        {tab === "comenzi" && <PanelOrders storeUrl={me.store_url} />}
+        {tab === "abandonate" && <PanelAbandoned storeUrl={me.store_url} onCount={setAbandonedCount} />}
+        {tab === "link" && <ShareLink me={me} />}
+        {tab === "statistici" && <PanelStats />}
+        {tab === "profil" && <Profile me={me} onSaved={loadMe} />}
+        {tab === "echipa" && <Team me={me} />}
       </main>
-      <Footer />
     </div>
   );
 }
@@ -128,38 +124,29 @@ function Login({ initialError }: { initialError: string }) {
   };
 
   return (
-    <div className="panou__login">
-      <div className="eyebrow">★ Panoul distribuitorului</div>
-      <h1>Intră în panou</h1>
-      {sent ? (
-        <p>Dacă adresa <strong>{email}</strong> aparține unui distribuitor aprobat, ți-am trimis pe email un link de intrare. Verifică și folderul Spam.</p>
-      ) : (
-        <form className="pd-form dist-form" onSubmit={submit}>
-          <p style={{ margin: 0 }}>
-            {mode === "password"
-              ? "Intră cu adresa de email cu care te-ai înscris și parola ta."
-              : "Scrie adresa de email cu care te-ai înscris și îți trimitem un link de intrare, fără parolă."}
-          </p>
-          <div className="pd-form__row">
-            <label htmlFor="p-email">Email</label>
-            <input id="p-email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </div>
-          {mode === "password" && (
-            <div className="pd-form__row">
-              <label htmlFor="p-pass">Parola</label>
-              <input id="p-pass" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            </div>
-          )}
-          {error && <p className="pd-form__error" role="alert">{error}</p>}
-          <button type="submit" className="pd-form__submit" disabled={busy}>
-            {busy ? (mode === "password" ? "Se verifică..." : "Se trimite...") : mode === "password" ? "Intră" : "Trimite-mi linkul"}
-          </button>
-          <button type="button" className="panou__btn-sec panou__btn-sec--text" onClick={() => { setMode(mode === "password" ? "link" : "password"); setError(""); }}>
-            {mode === "password" ? "Nu ai parolă sau ai uitat-o? Primește un link de intrare pe email" : "Am parolă: intru cu email și parolă"}
-          </button>
-          <p className="dist-form__note">Nu ești încă distribuitor? <a href="/devino-distribuitor">Înscrie-te aici</a>.</p>
-        </form>
-      )}
+    <div className="admin-login-wrap">
+      <form className="admin-login" onSubmit={submit}>
+        <h1>Panoul distribuitorului</h1>
+        <p>olivox.ro</p>
+        {sent ? (
+          <p style={{ color: "var(--color-text)" }}>Dacă adresa <strong>{email}</strong> aparține unui distribuitor aprobat, ți-am trimis pe email un link de intrare. Verifică și folderul Spam.</p>
+        ) : (
+          <>
+            <input type="email" placeholder="Email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+            {mode === "password" && <input type="password" placeholder="Parola" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
+            {error && <div className="admin-error" role="alert">{error}</div>}
+            <button type="submit" disabled={busy}>
+              {busy ? "..." : mode === "password" ? "Intră" : "Trimite-mi linkul pe email"}
+            </button>
+            <p className="panou-login__alt">
+              <a href="#" onClick={(e) => { e.preventDefault(); setMode(mode === "password" ? "link" : "password"); setError(""); }}>
+                {mode === "password" ? "Nu ai parolă sau ai uitat-o? Primește un link pe email" : "Am parolă: intru cu email și parolă"}
+              </a>
+            </p>
+            <p className="panou-login__alt">Nu ești încă distribuitor? <a href="/devino-distribuitor">Înscrie-te aici</a>.</p>
+          </>
+        )}
+      </form>
     </div>
   );
 }
