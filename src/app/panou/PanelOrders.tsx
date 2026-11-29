@@ -5,7 +5,7 @@
 // si fisa comenzii (produs, detalii client, produse, valoare, statusuri,
 // comenzile clientului). Stilurile vin din ./orders.css (copiate din admin).
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { adresaComenzii } from "@/lib/address";
 import "./orders.css";
 
@@ -67,13 +67,13 @@ export default function PanelOrders({ storeUrl }: { storeUrl: string }) {
   // /panou?comanda=ID (din emailul de comanda noua) deschide direct fisa comenzii
   useEffect(() => {
     const id = Number(new URLSearchParams(window.location.search).get("comanda"));
-    if (id) setOpenId(id);
+    if (id) { setOpenId(id); window.history.replaceState({}, "", "/panou"); }
   }, []);
 
   // Escape inchide fisa comenzii
   useEffect(() => {
     if (!openId) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenId(null); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".panou-notes--cancel")) setOpenId(null); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [openId]);
@@ -220,10 +220,17 @@ function OrderSheet({ storeUrl, order, history, onClose, onOpen, onSave }: {
     setNoteMsg(e ? { ok: false, text: e } : { ok: true, text: okText });
     return !e;
   };
+  const notesRef = useRef<HTMLTextAreaElement>(null);
+  const notesChanged = notes.trim() !== (order.distributor_notes || "").trim();
   const pickStatus = (s: string) => {
-    if (s === order.status) return;
-    if (s === "anulata") { setCancelling(true); setNoteMsg(null); return; }
-    run({ status: s }, "Status schimbat.");
+    if (busy || s === order.status) return;
+    if (s === "anulata") {
+      setCancelling(true); setNoteMsg(null);
+      // motivul se scrie in coloana din dreapta (pe mobil mai jos): il aducem in fata
+      setTimeout(() => { notesRef.current?.focus(); notesRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }, 0);
+      return;
+    }
+    run({ status: s, ...(notesChanged ? { notes } : {}) }, notesChanged ? "Status și observații salvate." : "Status schimbat.");
   };
   const confirmCancel = async () => {
     if (!notes.trim()) { setNoteMsg({ ok: false, text: "Scrie la observații de ce se anulează comanda." }); return; }
@@ -247,14 +254,14 @@ function OrderSheet({ storeUrl, order, history, onClose, onOpen, onSave }: {
   const statusBtns = (cls: string) => (
     <div className={`admin-status-btns ${cls}`}>
       {STATUSES.map((s) => (
-        <button key={s} type="button" className={`admin-status-btn ${order.status === s ? "admin-status-btn--active" : ""}`} style={order.status === s ? { background: STATUS_COLOR[s], color: "#fff" } : {}} onClick={() => pickStatus(s)}>{STATUS_LABEL[s]}</button>
+        <button key={s} type="button" className={`admin-status-btn ${order.status === s ? "admin-status-btn--active" : ""}`} style={order.status === s ? { background: STATUS_COLOR[s], color: "#fff" } : {}} disabled={busy} onClick={() => pickStatus(s)}>{STATUS_LABEL[s]}</button>
       ))}
     </div>
   );
 
   return (
-    <div className="ot-modal-overlay" onClick={onClose}>
-      <div className="ot-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`Comanda #${order.id}`}>
+    <div className="ot-modal-overlay" onClick={() => { if (!cancelling) onClose(); }}>
+      <div className="ot-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Comanda #${order.id}`}>
         <div className="ot-modal__header">
           <h2>Comanda #{order.id} — {order.customer_name} — {created.toLocaleDateString("ro-RO")} {created.toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })}</h2>
           <div className="ot-modal__header-right">
@@ -328,7 +335,7 @@ function OrderSheet({ storeUrl, order, history, onClose, onOpen, onSave }: {
                 <h3>{cancelling ? "Anulezi comanda" : "Observații"}</h3>
                 <div className={`panou-notes${cancelling ? " panou-notes--cancel" : ""}`}>
                   {cancelling && <p className="panou-notes__hint">Scrie de ce se anulează comanda (de ex. „clientul s-a răzgândit”, „nu răspunde la telefon”), apoi confirmă.</p>}
-                  <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={cancelling ? 4 : 3} maxLength={2000} placeholder="Notițele tale despre comandă: ce ai vorbit cu clientul, când revii..." autoFocus={cancelling} />
+                  <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={cancelling ? 4 : 3} maxLength={2000} placeholder="Notițele tale despre comandă: ce ai vorbit cu clientul, când revii..." ref={notesRef} />
                   <div className="panou-notes__btns">
                     {cancelling ? (
                       <>

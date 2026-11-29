@@ -43,7 +43,8 @@ export default function PanouPage() {
           window.history.replaceState({}, "", c ? `/panou?comanda=${encodeURIComponent(c)}` : "/panou");
           if (!r.ok) setLoginError((await r.json().catch(() => ({}))).error || "Linkul nu mai e valabil.");
           loadMe();
-        });
+        })
+        .catch(() => { setLoginError("Nu m-am putut conecta. Verifică internetul și încearcă din nou."); setState("login"); });
     } else loadMe();
   }, [loadMe]);
 

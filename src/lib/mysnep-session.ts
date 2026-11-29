@@ -142,14 +142,27 @@ export async function refreshMysnepSession(): Promise<{ ok: true; cookies: strin
  * Cookie-ul pentru sincronizare: cel salvat daca mai e valid; altfel, daca
  * avem utilizator + parola, ne logam singuri. Rezerva: env MYSNEP_COOKIES.
  */
+// O sesiune verificata recent nu se mai verifica la fiecare lot al sincronizarii
+// (fiecare lot e o cerere separata), iar o singura relogare ruleaza odata.
+const FRESH_MS = 10 * 60_000;
+let lastOk: { cookies: string; at: number } | null = null;
+let refreshing: Promise<{ ok: true; cookies: string } | { ok: false; error: string }> | null = null;
+
 export async function getMysnepCookies(): Promise<string> {
   const s = await readMysnepSettings();
   const saved = normalizeCookies(s.cookies);
   const hasLogin = !!(s.username && s.password);
-  if (saved && (!hasLogin || (await sessionAlive(saved)))) return saved;
+  if (saved && !hasLogin) return saved;
+  const recent = (lastOk && lastOk.cookies === saved && Date.now() - lastOk.at < FRESH_MS) ||
+    (s.logged_in_at && Date.now() - new Date(s.logged_in_at).getTime() < FRESH_MS);
+  if (saved && (recent || (await sessionAlive(saved)))) {
+    lastOk = { cookies: saved, at: Date.now() };
+    return saved;
+  }
   if (hasLogin) {
-    const r = await refreshMysnepSession();
-    if (r.ok) return r.cookies;
+    refreshing ||= refreshMysnepSession().finally(() => { refreshing = null; });
+    const r = await refreshing;
+    if (r.ok) { lastOk = { cookies: r.cookies, at: Date.now() }; return r.cookies; }
   }
   return saved || normalizeCookies(process.env.MYSNEP_COOKIES);
 }

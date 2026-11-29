@@ -49,7 +49,9 @@ export async function POST(request: Request) {
       const next: Record<string, unknown> = { ...prev };
       for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
         if (k === "has_password") continue;
-        if (typeof v === "string" && v.trim() === "" && (k === "password" || k === "cookies")) continue;
+        // doar campurile editabile din pagina; golul nu sterge nimic (parola nu vine din browser)
+        if (!["username", "password", "cookies"].includes(k)) continue;
+        if (typeof v === "string" && v.trim() === "") continue;
         next[k] = v;
       }
       value = next;

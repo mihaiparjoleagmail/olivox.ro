@@ -2,7 +2,9 @@
 // cookie, sesiunile panoului (link pe email), emailurile catre distribuitor.
 // NU se importa din componente de client.
 
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "crypto";
+import { createHash, randomBytes, scrypt as scryptCb, scryptSync, timingSafeEqual } from "crypto";
+import { promisify } from "util";
+const scryptAsync = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 import { Resend } from "resend";
 import { supabaseAdmin as supabase } from "./supabase-admin";
 import { getSiteConfig } from "./site-config";
@@ -92,19 +94,25 @@ export async function createSession(distributorId: number): Promise<string | nul
 // ---------- parola (email + parola) ----------
 
 export const PASSWORD_MIN = 8;
+export const PASSWORD_MAX = 200;
 
 export function hashPassword(password: string): string {
   const salt = randomBytes(16);
   return `scrypt$${salt.toString("base64url")}$${scryptSync(password, salt, 64).toString("base64url")}`;
 }
 
-export function verifyPassword(password: string, stored: string | null | undefined): boolean {
+export async function verifyPassword(password: string, stored: string | null | undefined): Promise<boolean> {
   const [alg, salt, h] = String(stored || "").split("$");
   if (alg !== "scrypt" || !salt || !h) return false;
   const expected = Buffer.from(h, "base64url");
-  const actual = scryptSync(password, Buffer.from(salt, "base64url"), expected.length);
+  if (!expected.length) return false;
+  // async: nu blocheaza serverul cat calculeaza (scrypt e lent intentionat)
+  const actual = await scryptAsync(password, Buffer.from(salt, "base64url"), expected.length);
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
+
+// Hash fals, de aceeasi lungime ca unul real: contul inexistent costa la fel de mult timp.
+const DUMMY_HASH = `scrypt$${Buffer.alloc(16).toString("base64url")}$${Buffer.alloc(64).toString("base64url")}`;
 
 /** Distribuitorul aprobat cu emailul si parola date, sau null. */
 export async function distributorByPassword(email: string, password: string): Promise<{ id: number } | null> {
@@ -113,18 +121,19 @@ export async function distributorByPassword(email: string, password: string): Pr
     .eq("email", email.trim().toLowerCase()).eq("status", "approved").limit(1);
   const d = data?.[0];
   // verificam si cand nu exista contul, ca timpul de raspuns sa nu tradeze cine e distribuitor
-  const ok = verifyPassword(password, d?.password_hash || "scrypt$AAAAAAAAAAAAAAAAAAAAAA$AAAA");
+  const ok = await verifyPassword(password, d?.password_hash || DUMMY_HASH);
   return d && ok ? { id: d.id } : null;
 }
 
 /** Schimba linkul din email (o singura folosire) pe o sesiune de 30 de zile. */
 export async function exchangeLoginToken(token: string): Promise<string | null> {
   if (!token || token.length < 20) return null;
+  // stergerea intoarce randul: doar cererea care l-a sters primeste sesiunea (o singura folosire, si in cursa)
   const { data } = await supabase
-    .from("distributor_sessions").select("distributor_id, expires_at")
-    .eq("token_hash", hash(token)).eq("kind", "login").maybeSingle();
+    .from("distributor_sessions").delete()
+    .eq("token_hash", hash(token)).eq("kind", "login")
+    .select("distributor_id, expires_at").maybeSingle();
   if (!data || new Date(data.expires_at).getTime() < Date.now()) return null;
-  await supabase.from("distributor_sessions").delete().eq("token_hash", hash(token));
   return createSession(data.distributor_id);
 }
 
@@ -139,6 +148,17 @@ export async function sessionDistributor(request: Request): Promise<Distributor 
   const { data: d } = await supabase.from("distributors").select("*").eq("id", s.distributor_id).maybeSingle();
   if (!d || d.status !== "approved") return null;
   return d;
+}
+
+export function readSessionToken(request: Request): string {
+  return readCookie(request, SESSION_COOKIE) || "";
+}
+
+/** Inchide toate sesiunile si linkurile de intrare ale distribuitorului, in afara de cea curenta. */
+export async function deleteOtherSessions(distributorId: number, keepToken: string): Promise<void> {
+  let q = supabase.from("distributor_sessions").delete().eq("distributor_id", distributorId);
+  if (keepToken) q = q.neq("token_hash", hash(keepToken));
+  await q;
 }
 
 export async function deleteSession(request: Request): Promise<void> {

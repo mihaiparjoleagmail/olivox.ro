@@ -31,14 +31,14 @@ const RULES_DO: string[] = [
   "Spui mereu că suplimentele sunt „supliment alimentar”, nu medicament.",
   "Vorbești prudent despre beneficii: „poate susține”, „contribuie la”, „tradițional asociat cu”.",
   "Le spui clienților cu probleme de sănătate, însărcinatelor, celor care alăptează sau iau medicamente să întrebe întâi medicul.",
-  "Folosești prețurile din magazinul tău. Ele sunt prețurile oficiale Snep și se actualizează singure.",
+  "Folosești prețurile din magazinul tău: se iau după prețurile Snep și se actualizează singure. Totalul exact îl confirmi cu clientul înainte să-i trimiți linkul de plată.",
   "Răspunzi repede și politicos. Clientul care așteaptă o zi, de obicei, nu mai cumpără.",
   "Păstrezi confidențiale datele clienților (telefon, adresă, email). Le folosești doar pentru comanda lor.",
 ];
 
 const RULES_DONT: string[] = [
   "Nu vinzi pe eMAG, OLX, Amazon, Bol sau alte marketplace-uri. Regulamentul Snep interzice asta.",
-  "Nu spui că un produs „tratează”, „vindecă”, „previne” sau „curăță” vreo boală.",
+  "Nu spui că un produs „tratează”, „vindecă”, „previne” sau „curează” vreo boală.",
   "Nu promiți kilograme slăbite într-un anumit timp („10 kg în 30 de zile”).",
   "Nu recomanzi doze mai mari decât cele scrise pe etichetă și nu compari produsele cu medicamentele.",
   "La cosmetice nu promiți rezultate garantate și nu le compari cu botoxul sau cu intervențiile estetice.",

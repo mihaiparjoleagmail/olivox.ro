@@ -69,8 +69,15 @@ export async function PATCH(request: Request) {
     update.status = status;
   }
   if (typeof body?.notes === "string") update.distributor_notes = body.notes.trim().slice(0, 2000) || null;
-  if (update.status === "anulata" && !update.distributor_notes) {
-    return NextResponse.json({ error: "Scrie la observații de ce se anulează comanda." }, { status: 400 });
+  // o comanda anulata are mereu motivul scris: la anulare (sau dupa) observatia nu poate ramane goala
+  if (update.status === "anulata" || "distributor_notes" in update) {
+    const { data: cur } = await supabase.from("orders").select("status, distributor_notes").eq("id", id).eq("distributor_id", d.id).maybeSingle();
+    if (!cur) return NextResponse.json({ error: "Comanda nu e din magazinul tău." }, { status: 404 });
+    const finalStatus = update.status ?? cur.status;
+    const finalNotes = "distributor_notes" in update ? update.distributor_notes : cur.distributor_notes;
+    if (finalStatus === "anulata" && !finalNotes) {
+      return NextResponse.json({ error: "Scrie la observații de ce se anulează comanda." }, { status: 400 });
+    }
   }
   if (!Object.keys(update).length) return NextResponse.json({ error: "Nimic de salvat." }, { status: 400 });
   const { data, error } = await supabase

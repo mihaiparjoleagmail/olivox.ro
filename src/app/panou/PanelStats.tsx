@@ -45,7 +45,7 @@ export default function PanelStats() {
   const cards: { title: string; sub: string; t: Totals }[] = [
     { title: "Luna curentă", sub: `${MONTHS[m]} ${y}`, t: sum(inMonth(y, m)) },
     { title: "Luna trecută", sub: `${MONTHS[prev.getMonth()]} ${prev.getFullYear()}`, t: sum(inMonth(prev.getFullYear(), prev.getMonth())) },
-    { title: "Anul curent", sub: `ianuarie – ${MONTHS[m].toLowerCase()} ${y}`, t: sum(orders.filter((o) => new Date(o.created_at).getFullYear() === y)) },
+    { title: "Anul curent", sub: m === 0 ? `ianuarie ${y}` : `ianuarie – ${MONTHS[m].toLowerCase()} ${y}`, t: sum(orders.filter((o) => new Date(o.created_at).getFullYear() === y)) },
   ];
   const months = Array.from({ length: m + 1 }, (_, i) => m - i).map((i) => ({ i, t: sum(inMonth(y, i)) }));
   const max = Math.max(1, ...months.map((x) => x.t.value));

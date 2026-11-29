@@ -15,7 +15,8 @@ function mergeSnapshot(incoming: unknown, previous: unknown, distributorSlug: st
   if (visitor) inc.visitor = visitor;
   else if (prev.visitor) inc.visitor = prev.visitor;
   if (prev.recovery) inc.recovery = prev.recovery;
-  const slug = distributorSlug || (typeof prev.distributor_slug === "string" ? prev.distributor_slug : null);
+  // cosul inca deschis ramane al magazinului in care a fost lasat (nu trece la alt distribuitor)
+  const slug = (typeof prev.distributor_slug === "string" ? prev.distributor_slug : null) || distributorSlug;
   if (slug) inc.distributor_slug = slug;
   return inc;
 }

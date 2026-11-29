@@ -183,15 +183,22 @@ export default function AdminPage() {
     // btoa nu merge cu diacritice; adminul are oricum utilizator/parola ASCII
     let auth = "";
     try { auth = "Basic " + btoa(`${user}:${pass}`); } catch {}
-    const res = auth ? await fetch("/api/admin/orders", { headers: { Authorization: auth } }) : null;
-    if (!res || !res.ok) {
-      // Nu e adminul: poate e un distribuitor (email + parola) -> panoul lui.
-      if (user.includes("@")) {
-        const r = await fetch("/api/panou/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: user, password: pass }) });
-        if (r.ok) { window.location.href = "/panou"; return; }
-        const j = await r.json().catch(() => ({}));
-        setLoginError(j.error || "Email sau parolă greșită.");
-      } else setLoginError("Utilizator sau parolă greșită.");
+    let res: Response | null = null;
+    try {
+      res = auth ? await fetch("/api/admin/orders", { headers: { Authorization: auth } }) : null;
+      if (!res || !res.ok) {
+        // Nu e adminul: poate e un distribuitor (email + parola) -> panoul lui.
+        if (user.includes("@")) {
+          const r = await fetch("/api/panou/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: user, password: pass }) });
+          if (r.ok) { window.location.href = "/panou"; return; }
+          const j = await r.json().catch(() => ({}));
+          setLoginError(j.error || "Email sau parolă greșită.");
+        } else setLoginError("Utilizator sau parolă greșită.");
+        setLoginBusy(false);
+        return;
+      }
+    } catch {
+      setLoginError("Nu m-am putut conecta. Verifică internetul și încearcă din nou.");
       setLoginBusy(false);
       return;
     }
@@ -220,7 +227,7 @@ export default function AdminPage() {
           <input type="text" placeholder="Utilizator sau email" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" />
           <input type="password" placeholder="Parola" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" />
           {loginError && <p role="alert" style={{ color: "#dc2626", fontSize: "0.82rem", margin: 0 }}>{loginError}</p>}
-          <button type="submit" disabled={loginBusy}>{loginBusy ? "..." : "Intra"}</button>
+          <button type="submit" disabled={loginBusy}>{loginBusy ? "..." : "Intră"}</button>
           <p style={{ fontSize: "0.75rem", margin: 0 }}>Distribuitor? Intri cu emailul și parola ta. <a href="/panou">Fără parolă: link pe email</a></p>
         </form>
       </div>
@@ -1346,6 +1353,8 @@ Confirmați adresa de livrare și vă procesăm comanda rapid.`;
           setAddonGroups(data.addon_groups);
         }
         if (data.mysnep?.cookies) setMysnepCookies(data.mysnep.cookies);
+        if (data.mysnep?.username) setMysnepUser(data.mysnep.username);
+        if (data.mysnep?.has_password) setMysnepHasPass(true);
         if (data.fgo) {
           setFgoCui(data.fgo.cui || "");
           setFgoApiKey(data.fgo.api_key || "");
