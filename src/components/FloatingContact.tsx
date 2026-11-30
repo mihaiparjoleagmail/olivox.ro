@@ -1,21 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useConfig } from "@/lib/use-config";
 import { trackEvent } from "@/lib/analytics";
 
+// Buton flotant de WhatsApp, pe tot site-ul, in coltul din dreapta-jos — identic
+// cu magicgift.ro (rotund, verde). Inainte, pe telefon era buton de apel
+// („Suna”); acum e WhatsApp pe orice ecran. Stilurile stau in globals.css
+// (.wa-fab): pe telefon e mai mic, iar cat e deschisa banda de cookie-uri urca
+// deasupra ei (--consent-h, publicat de LayoutMetrics).
 export default function FloatingContact() {
   const config = useConfig();
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
-
   const pathname = usePathname() || "";
 
   const phoneRaw = (config.phone || "").replace(/\D/g, "");
@@ -29,33 +24,22 @@ export default function FloatingContact() {
     ? "40" + phoneRaw.slice(1)
     : "40" + phoneRaw;
 
-  const href = isMobile ? `tel:${config.phone}` : `https://wa.me/${waNumber}`;
-  const label = isMobile ? `Suna la ${config.phone}` : "Scrie-ne pe WhatsApp";
-
-  const onClick = () => {
-    trackEvent(isMobile ? "click_phone" : "click_whatsapp", { channel: isMobile ? "tel" : "whatsapp" });
-  };
+  const label = "Scrie-ne pe WhatsApp";
+  const href = `https://wa.me/${waNumber}?text=${encodeURIComponent("Bună, aș vrea informații despre o comandă")}`;
 
   return (
     <a
       href={href}
-      target={isMobile ? undefined : "_blank"}
-      rel={isMobile ? undefined : "noopener noreferrer"}
-      className="floating-contact"
+      target="_blank"
+      rel="noopener noreferrer"
+      className="wa-fab"
       aria-label={label}
       title={label}
-      onClick={onClick}
+      onClick={() => trackEvent("click_whatsapp", { channel: "whatsapp" })}
     >
-      {isMobile ? (
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
-          <path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.4.6 3.7.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.3 21 3 13.7 3 4.9c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.7.1.3 0 .7-.2 1l-2.3 2.2z" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
-          <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 2.09.55 4.12 1.6 5.92L2 22l4.33-1.14a9.9 9.9 0 0 0 5.71 1.82h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.02A9.86 9.86 0 0 0 12.04 2zm0 18.13h-.01a8.22 8.22 0 0 1-4.19-1.15l-.3-.18-2.57.67.69-2.5-.2-.32a8.2 8.2 0 0 1-1.26-4.37c0-4.54 3.7-8.24 8.24-8.24 2.2 0 4.27.86 5.83 2.41a8.19 8.19 0 0 1 2.41 5.83c0 4.54-3.7 8.24-8.24 8.24zm4.52-6.17c-.25-.12-1.47-.72-1.7-.8-.23-.08-.39-.12-.56.13-.17.25-.64.8-.79.96-.14.17-.29.19-.54.06-.25-.12-1.05-.38-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.14-.25-.01-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.77-1.84-.2-.48-.4-.41-.56-.42l-.47-.01c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.02 2.57c.12.17 1.76 2.69 4.26 3.77.6.26 1.06.41 1.42.53.6.19 1.14.16 1.57.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.08.15-1.18-.07-.1-.23-.16-.48-.29z" />
-        </svg>
-      )}
-      <span className="floating-contact__label">{isMobile ? "Suna" : "WhatsApp"}</span>
+      <svg className="wa-fab__icon" viewBox="0 0 24 24" fill="#fff" aria-hidden="true" focusable="false">
+        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.71.306 1.263.489 1.694.625.712.227 1.36.195 1.872.118.571-.085 1.758-.719 2.006-1.413.247-.694.247-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.885-9.885 9.885M20.52 3.449C18.24 1.245 15.24 0 12.045 0 5.463 0 .104 5.359.101 11.945c0 2.096.547 4.142 1.588 5.945L0 24l6.335-1.652a11.96 11.96 0 0 0 5.71 1.454h.005c6.582 0 11.941-5.359 11.944-11.945a11.86 11.86 0 0 0-3.473-8.408" />
+      </svg>
     </a>
   );
 }

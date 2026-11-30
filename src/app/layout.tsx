@@ -7,6 +7,7 @@ import ConsentBanner from "@/components/ConsentBanner";
 import AnalyticsLoader from "@/components/AnalyticsLoader";
 import AnnouncementBar from "@/components/AnnouncementBar";
 import FloatingContact from "@/components/FloatingContact";
+import LayoutMetrics from "@/components/LayoutMetrics";
 import { CartProvider } from "@/components/CartProvider";
 import { DEFAULT_CONFIG } from "@/lib/site-config";
 
@@ -109,6 +110,7 @@ export default function RootLayout({
         </CartProvider>
         <FloatingContact />
         <ConsentBanner />
+        <LayoutMetrics consentSelector=".consent-banner" />
         <Suspense fallback={null}>
           <AnalyticsLoader />
         </Suspense>

@@ -34,7 +34,7 @@
 html {
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
@@ -45,7 +45,7 @@ body {
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Olivox: serif display for headings, gives premium editorial feel */
@@ -3407,32 +3407,6 @@ h2.eyebrow { margin: 0 0 14px; }
   flex-wrap: wrap;
 }
 
-/* Floating contact */
-.floating-contact {
-  position: fixed;
-  right: 16px;
-  bottom: 88px;
-  background: #25d366;
-  color: #fff;
-  border-radius: 100px;
-  padding: 12px 18px;
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 0.85rem;
-  box-shadow: var(--shadow-md);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  z-index: 8000;
-  transition: transform 0.15s, box-shadow 0.15s;
-}
-.floating-contact:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
-.floating-contact__label { font-size: 0.82rem; }
-@media (max-width: 767px) {
-  .floating-contact { background: var(--color-primary); right: 14px; bottom: 80px; padding: 10px 14px; }
-  .floating-contact__label { display: none; }
-}
-
 /* Newsletter capture */
 .newsletter { display: flex; flex-direction: column; gap: 8px; }
 .newsletter__label { font-size: 0.85rem; font-weight: 600; color: var(--color-text); }
@@ -4711,3 +4685,51 @@ a.cart-row__name:hover { color: var(--color-primary); text-decoration: underline
 .panou__btn-sec { display: inline-block; border: 1px solid var(--color-border); background: var(--color-surface); border-radius: 6px; padding: 7px 12px; font-size: 0.85rem; cursor: pointer; color: var(--color-primary); font-weight: 600; }
 .panou__btn-sec--text { border: 0; background: none; color: var(--color-text-muted); }
 .dist-form__note a { color: var(--color-primary); }
+
+/* ===== HEADER STICKY (30 nov. 2026) =====
+   Header-ul ramane lipit sus la derulare, pe toate site-urile de vanzari.
+   Merge doar pentru ca html/body au `overflow-x: clip`, nu `hidden` (hidden
+   face din body container de derulare si dezactiveaza sticky).
+   --header-h il publica LayoutMetrics; din el coboara tot ce era sticky / fix
+   la top, altfel ar intra sub header. z-index 45: peste continut si
+   dropdown-uri (40/41), sub mini-preview (50), meniuri (60) si modale (100+). */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+}
+html { scroll-padding-top: calc(var(--header-h, 0px) + 8px); }
+@media (min-width: 768px) {
+  .card--sticky { top: calc(var(--header-h, 0px) + 24px); }
+}
+@media (max-width: 767px) {
+  .mini-preview { top: calc(var(--header-h, 0px) + 8px); }
+}
+
+/* ===== BUTON WHATSAPP (ca pe magicgift.ro) =====
+   Rotund, verde, in coltul din dreapta-jos; pe telefon mai mic si mai aproape
+   de margine. Cat e deschisa banda de cookie-uri urca deasupra ei (--consent-h,
+   publicat de LayoutMetrics). */
+.wa-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + var(--consent-h, 0px));
+  z-index: 2147483000;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #25d366;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  transition: bottom 0.2s ease;
+}
+.wa-fab__icon { width: 32px; height: 32px; }
+@media (max-width: 767px) {
+  .wa-fab { width: 48px; height: 48px; right: 12px; bottom: calc(12px + var(--consent-h, 0px)); }
+  .wa-fab__icon { width: 27px; height: 27px; }
+}
+@media (min-width: 1000px) {
+  .cart-summary { top: calc(var(--header-h, 0px) + 24px); }
+}
