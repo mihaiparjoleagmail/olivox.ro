@@ -3536,7 +3536,6 @@ h2.eyebrow { margin: 0 0 14px; }
 .faq-item {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-accent);
   border-radius: var(--radius);
   overflow: hidden;
   transition: box-shadow 0.15s;
@@ -3799,10 +3798,9 @@ h2.eyebrow { margin: 0 0 14px; }
   border-radius: var(--radius-sm); margin: 16px 0;
 }
 .prose blockquote {
-  border-left: 3px solid var(--color-accent);
   margin: 24px 0; padding: 16px 20px;
   background: var(--color-bg-soft);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-radius: var(--radius-sm);
   font-style: italic; color: var(--color-text-muted);
 }
 
@@ -3842,8 +3840,7 @@ h2.eyebrow { margin: 0 0 14px; }
   padding: 14px 18px;
   background: var(--color-bg-soft);
   border: 1px solid var(--color-border);
-  border-left: 3px solid var(--color-accent);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-radius: var(--radius-sm);
   color: var(--color-text);
   font-size: 0.88rem;
   line-height: 1.55;
@@ -3872,8 +3869,7 @@ h2.eyebrow { margin: 0 0 14px; }
   padding: 18px 20px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-left: 3px solid var(--color-accent);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-radius: var(--radius-sm);
   font-size: 0.92rem;
   line-height: 1.7;
 }
@@ -3927,7 +3923,6 @@ h2.eyebrow { margin: 0 0 14px; }
 .guide-faq__item {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-accent);
   border-radius: var(--radius);
   padding: 20px 22px;
   margin-bottom: 10px;
