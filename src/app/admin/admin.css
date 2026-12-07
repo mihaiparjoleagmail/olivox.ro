@@ -2742,3 +2742,54 @@
 .ot-modal {
   font-variant-numeric: lining-nums tabular-nums;
 }
+
+/* ===== DETALII COMANDA: telefon + WhatsApp, observatii interne ===== */
+.ord-phone {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-notes {
+  margin-top: 16px;
+}
+.admin-notes h3 { margin: 0 0 6px; }
+.admin-notes textarea {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 10px;
+  font-family: var(--font);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  resize: vertical;
+}
+.admin-notes textarea:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+.admin-notes__bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.admin-notes__hint {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+}
+.admin-notes__bar .admin-add-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.admin-notes__error {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  color: #dc2626;
+}

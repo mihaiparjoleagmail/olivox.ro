@@ -44,6 +44,8 @@ interface Order {
   awb_number?: string;
   /** Observatiile distribuitorului (din panoul lui), pe comenzile din magazinul lui. */
   distributor_notes?: string | null;
+  /** Observatiile interne ale adminului (doar in /admin, nu pleaca nicaieri). */
+  admin_notes?: string | null;
   awb_status?: string;
   fan_awb?: string;
   fan_status?: string;
@@ -418,7 +420,7 @@ function OrdersPanel({ auth, onCountUpdate, onOrdersLoaded, initialOrderId }: { 
     if (filterDist && filterDist !== "direct" && String(o.distributor_id || "") !== filterDist) return false;
     if (!search) return true;
     const q = search.toLowerCase();
-    const all = `${o.id} ${o.customer_name} ${o.customer_phone} ${o.customer_email} ${o.product_name || ""} ${o.address} ${o.awb_number || ""} ${o.observations} ${distLabel(o)}`.toLowerCase();
+    const all = `${o.id} ${o.customer_name} ${o.customer_phone} ${o.customer_email} ${o.product_name || ""} ${o.address} ${o.awb_number || ""} ${o.observations} ${o.admin_notes || ""} ${distLabel(o)}`.toLowerCase();
     return all.includes(q);
   });
 
@@ -2541,40 +2543,38 @@ function InvoiceSection({ order, auth, onUpdate }: { order: Order; auth: string;
   );
 }
 
-function AwbSection({ order, auth, onUpdate }: { order: Order; auth: string; onUpdate: () => void }) {
-  const [generating, setGenerating] = useState("");
-  const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [showLockers, setShowLockers] = useState(false);
-  const [lockers, setLockers] = useState<{lockerId: number; name: string; address: string; city: string}[]>([]);
-  const [lockerSearch, setLockerSearch] = useState("");
+// Telefon RO -> format international fara "+", cum il vrea WhatsApp (40770353514).
+function normalizePhone(raw: string) {
+  const p = raw.replace(/[\s\-\(\)\.+]/g, "");
+  if (p.startsWith("40") && p.length === 11) return p;
+  if (p.startsWith("0") && p.length === 10) return "40" + p.slice(1);
+  if (p.startsWith("4") && p.length === 11) return p;
+  return "40" + p;
+}
+
+// Butonul de confirmare pe WhatsApp catre client. Sta in cardul "Detalii",
+// nu in cel de livrare: cu bifa "Ascunde livrarea si factura" cardul de
+// livrare nu se mai afiseaza si butonul disparea odata cu el.
+function WaConfirmButton({ order, auth }: { order: Order; auth: string }) {
   const [waTemplate, setWaTemplate] = useState("");
-  const [waTemplates, setWaTemplates] = useState<Array<{id: string; name: string; category_slugs: string[]; content: string}>>([]);
   const [waGeneralTemplate, setWaGeneralTemplate] = useState("");
   const config = useConfig();
 
-  // Load whatsapp templates
   useEffect(() => {
     fetch("/api/admin/settings", { headers: { Authorization: auth } })
       .then((r) => r.json())
       .then((data) => {
         if (data.whatsapp?.template) setWaTemplate(data.whatsapp.template);
-        if (Array.isArray(data.whatsapp?.templates)) setWaTemplates(data.whatsapp.templates);
         if (data.whatsapp?.general_template) setWaGeneralTemplate(data.whatsapp.general_template);
         else if (data.whatsapp?.template) setWaGeneralTemplate(data.whatsapp.template);
       })
       .catch(() => {});
   }, [auth]);
 
-  // Pick the right template based on order's product category
-  const pickWaTemplate = () => {
-    return waGeneralTemplate || waTemplate || "";
-  };
-
   const buildWhatsAppMsg = () => {
     const shippingLabel = order.shipping_method === "easybox" ? "Easybox (Locker Sameday)" : order.shipping_method === "sameday" ? "Sameday (la adresa)" : "FanCourier (la adresa)";
     const prodName = order.product_name || "—";
-    const tpl = pickWaTemplate() || `Bună {{nume_client}}, mulțumim pentru comanda #{{id_comanda}} în sumă de {{valoare}} lei. Produs: {{produs}}. Livrare: {{metoda_livrare}}, Adresa: {{adresa}}. Confirmă detaliile.`;
+    const tpl = waGeneralTemplate || waTemplate || `Bună {{nume_client}}, mulțumim pentru comanda #{{id_comanda}} în sumă de {{valoare}} lei. Produs: {{produs}}. Livrare: {{metoda_livrare}}, Adresa: {{adresa}}. Confirmă detaliile.`;
     return tpl
       .replace(/\{\{nume_client\}\}/g, order.customer_name || "")
       .replace(/\{\{id_comanda\}\}/g, String(order.id))
@@ -2586,20 +2586,71 @@ function AwbSection({ order, auth, onUpdate }: { order: Order; auth: string; onU
       .replace(/\{\{site_name\}\}/g, config.siteName || "");
   };
 
-  const normalizePhone = (raw: string) => {
-    let p = raw.replace(/[\s\-\(\)\.+]/g, "");
-    if (p.startsWith("40") && p.length === 11) return p;
-    if (p.startsWith("0") && p.length === 10) return "40" + p.slice(1);
-    if (p.startsWith("4") && p.length === 11) return p;
-    return "40" + p;
-  };
-
   const openWhatsApp = () => {
     const phone = normalizePhone(order.customer_phone || "");
-    const msg = encodeURIComponent(buildWhatsAppMsg());
-    window.location.href = `whatsapp://send?phone=${phone}&text=${msg}`;
+    window.location.href = `whatsapp://send?phone=${phone}&text=${encodeURIComponent(buildWhatsAppMsg())}`;
   };
 
+  if (!order.customer_phone) return null;
+  return (
+    <button className="awb-btn" onClick={openWhatsApp} style={{ color: "#25D366", fontWeight: 700 }} title="Trimite confirmare WhatsApp">WA Confirmare comanda</button>
+  );
+}
+
+// Observatii interne pe comanda: le scrie adminul, raman doar in /admin.
+function AdminNotes({ order, auth, onUpdate }: { order: Order; auth: string; onUpdate: () => void }) {
+  const saved = order.admin_notes || "";
+  const [text, setText] = useState(saved);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  // Alta comanda deschisa sau date reincarcate: textul urmeaza ce e salvat.
+  useEffect(() => { setText(order.admin_notes || ""); setError(""); }, [order.id, order.admin_notes]);
+  const dirty = text.trim() !== saved.trim();
+
+  const save = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      const r = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        headers: { Authorization: auth, "Content-Type": "application/json" },
+        body: JSON.stringify({ id: order.id, admin_notes: text.trim() || null }),
+      });
+      if (!r.ok) throw new Error();
+      onUpdate();
+    } catch {
+      setError("Nu s-a putut salva. Încearcă din nou.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="admin-notes">
+      <h3>Observații interne</h3>
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Ex.: a sunat, vrea livrare după ora 17; plătește la curier..."
+        rows={3}
+        maxLength={4000}
+      />
+      <div className="admin-notes__bar">
+        <span className="admin-notes__hint">Le vezi doar tu, în admin.</span>
+        <button className="admin-add-btn" onClick={save} disabled={!dirty || saving}>{saving ? "Se salvează..." : "Salvează"}</button>
+      </div>
+      {error && <p className="admin-notes__error">{error}</p>}
+    </div>
+  );
+}
+
+function AwbSection({ order, auth, onUpdate }: { order: Order; auth: string; onUpdate: () => void }) {
+  const [generating, setGenerating] = useState("");
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [showLockers, setShowLockers] = useState(false);
+  const [lockers, setLockers] = useState<{lockerId: number; name: string; address: string; city: string}[]>([]);
+  const [lockerSearch, setLockerSearch] = useState("");
   const authParam = encodeURIComponent(atob(auth.slice(6)).split(":")[1] || "");
 
   // Use separate columns, fallback to legacy awb_number based on shipping_method
@@ -2802,11 +2853,6 @@ function AwbSection({ order, auth, onUpdate }: { order: Order; auth: string; onU
         <div className="admin-shipping-card admin-shipping-card--active" style={{ borderColor: "#10b981" }}>
           <InvoiceSection order={order} auth={auth} onUpdate={onUpdate} />
         </div>
-      </div>
-
-      {/* WA Confirmare - comun */}
-      <div style={{ marginTop: 8 }}>
-        <button className="awb-btn" onClick={openWhatsApp} style={{ color: "#25D366", fontWeight: 700 }} title="Trimite confirmare WhatsApp">WA Confirmare comanda</button>
       </div>
 
       {error && <p style={{ color: "#dc2626", fontSize: "0.78rem", marginTop: 8 }}>{error}</p>}
@@ -3226,7 +3272,12 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
         </div>
         <table><tbody>
           <tr><td>Nume</td><td>{order.customer_name}</td></tr>
-          <tr><td>Telefon</td><td><a href={`tel:${order.customer_phone}`}>{order.customer_phone}</a></td></tr>
+          <tr><td>Telefon</td><td>
+            <div className="ord-phone">
+              <a href={`tel:${order.customer_phone}`}>{order.customer_phone}</a>
+              <WaConfirmButton order={order} auth={auth} />
+            </div>
+          </td></tr>
           {order.customer_email && <tr><td>Email</td><td>{order.customer_email}</td></tr>}
           {order.birth_date && <tr><td>Data nasterii</td><td>{order.birth_date}</td></tr>}
           {judetName && <tr><td>Județ</td><td>{judetName}</td></tr>}
@@ -3269,6 +3320,7 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
             </td></tr>
           ))}
         </tbody></table>
+        <AdminNotes order={order} auth={auth} onUpdate={onUpdate} />
       </>
     );
   }
