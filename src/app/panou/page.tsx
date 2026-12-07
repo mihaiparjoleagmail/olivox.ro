@@ -87,7 +87,7 @@ export default function PanouPage() {
         </button>
       </div>
       <main className="panou">
-        {tab === "comenzi" && <PanelOrders storeUrl={me.store_url} />}
+        {tab === "comenzi" && <PanelOrders storeUrl={me.store_url} senderName={me.display_name || me.name} />}
         {tab === "abandonate" && <PanelAbandoned storeUrl={me.store_url} onCount={setAbandonedCount} />}
         {tab === "link" && <ShareLink me={me} />}
         {tab === "statistici" && <PanelStats />}

@@ -10,6 +10,7 @@ import { getAdminAuth, setAdminAuth, clearAdminAuth } from "@/lib/admin-auth";
 import { adresaComenzii, compuneAdresa } from "@/lib/address";
 import { paginaProdusHref } from "@/lib/cart-links";
 import DistributorsPanel from "./DistributorsPanel";
+import { mesajConfirmare } from "@/lib/wa-confirmare";
 
 // ===== TYPES =====
 interface CustomFieldValue {
@@ -2555,40 +2556,22 @@ function normalizePhone(raw: string) {
 // Butonul de confirmare pe WhatsApp catre client. Sta in cardul "Detalii",
 // nu in cel de livrare: cu bifa "Ascunde livrarea si factura" cardul de
 // livrare nu se mai afiseaza si butonul disparea odata cu el.
-function WaConfirmButton({ order, auth }: { order: Order; auth: string }) {
-  const [waTemplate, setWaTemplate] = useState("");
-  const [waGeneralTemplate, setWaGeneralTemplate] = useState("");
-  const config = useConfig();
-
-  useEffect(() => {
-    fetch("/api/admin/settings", { headers: { Authorization: auth } })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.whatsapp?.template) setWaTemplate(data.whatsapp.template);
-        if (data.whatsapp?.general_template) setWaGeneralTemplate(data.whatsapp.general_template);
-        else if (data.whatsapp?.template) setWaGeneralTemplate(data.whatsapp.template);
-      })
-      .catch(() => {});
-  }, [auth]);
-
-  const buildWhatsAppMsg = () => {
-    const shippingLabel = order.shipping_method === "easybox" ? "Easybox (Locker Sameday)" : order.shipping_method === "sameday" ? "Sameday (la adresa)" : "FanCourier (la adresa)";
-    const prodName = order.product_name || "—";
-    const tpl = waGeneralTemplate || waTemplate || `Bună {{nume_client}}, mulțumim pentru comanda #{{id_comanda}} în sumă de {{valoare}} lei. Produs: {{produs}}. Livrare: {{metoda_livrare}}, Adresa: {{adresa}}. Confirmă detaliile.`;
-    return tpl
-      .replace(/\{\{nume_client\}\}/g, order.customer_name || "")
-      .replace(/\{\{id_comanda\}\}/g, String(order.id))
-      .replace(/\{\{valoare\}\}/g, String(order.order_value || config.productPrice || 0))
-      .replace(/\{\{produs\}\}/g, prodName)
-      .replace(/\{\{metoda_livrare\}\}/g, shippingLabel)
-      .replace(/\{\{adresa\}\}/g, order.address || "-")
-      .replace(/\{\{telefon\}\}/g, order.customer_phone || "")
-      .replace(/\{\{site_name\}\}/g, config.siteName || "");
-  };
-
+// Mesajul pleaca din admin in numele Mirelei, de pe olivox.ro (lib/wa-confirmare);
+// distribuitorii il trimit din panoul lor, in numele lor.
+function WaConfirmButton({ order }: { order: Order }) {
   const openWhatsApp = () => {
-    const phone = normalizePhone(order.customer_phone || "");
-    window.location.href = `whatsapp://send?phone=${phone}&text=${encodeURIComponent(buildWhatsAppMsg())}`;
+    const produse = Array.isArray(order.items) && order.items.length > 0
+      ? order.items
+      : [{ product_name: order.product_name || "", quantity: order.quantity || 1 }];
+    const msg = mesajConfirmare({
+      client: order.customer_name || "",
+      expeditor: "Mirela",
+      domeniu: "olivox.ro",
+      id: order.id,
+      produse,
+      total: Number(order.order_value) || 0,
+    });
+    window.location.href = `whatsapp://send?phone=${normalizePhone(order.customer_phone || "")}&text=${encodeURIComponent(msg)}`;
   };
 
   if (!order.customer_phone) return null;
@@ -3275,7 +3258,7 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
           <tr><td>Telefon</td><td>
             <div className="ord-phone">
               <a href={`tel:${order.customer_phone}`}>{order.customer_phone}</a>
-              <WaConfirmButton order={order} auth={auth} />
+              <WaConfirmButton order={order} />
             </div>
           </td></tr>
           {order.customer_email && <tr><td>Email</td><td>{order.customer_email}</td></tr>}

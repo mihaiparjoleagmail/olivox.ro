@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { adresaComenzii } from "@/lib/address";
+import { mesajConfirmare, domeniuDinUrl } from "@/lib/wa-confirmare";
 import "./orders.css";
 
 export interface PanelOrderItem {
@@ -51,7 +52,7 @@ function historyStyle(status: string): React.CSSProperties {
 /** „Denumire (cod)”: codul Snep in paranteza, cand il stim. */
 const label = (i: PanelOrderItem) => (i.sku ? `${i.product_name} (${i.sku})` : i.product_name);
 
-export default function PanelOrders({ storeUrl }: { storeUrl: string }) {
+export default function PanelOrders({ storeUrl, senderName }: { storeUrl: string; senderName: string }) {
   const [orders, setOrders] = useState<PanelOrder[] | null>(null);
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -197,13 +198,13 @@ export default function PanelOrders({ storeUrl }: { storeUrl: string }) {
         </table>
       </div>
 
-      {open && <OrderSheet storeUrl={storeUrl} order={open} history={historyOf(open)} onClose={() => setOpenId(null)} onOpen={setOpenId} onSave={save} />}
+      {open && <OrderSheet storeUrl={storeUrl} senderName={senderName} order={open} history={historyOf(open)} onClose={() => setOpenId(null)} onOpen={setOpenId} onSave={save} />}
     </>
   );
 }
 
-function OrderSheet({ storeUrl, order, history, onClose, onOpen, onSave }: {
-  storeUrl: string; order: PanelOrder; history: PanelOrder[]; onClose: () => void; onOpen: (id: number) => void;
+function OrderSheet({ storeUrl, senderName, order, history, onClose, onOpen, onSave }: {
+  storeUrl: string; senderName: string; order: PanelOrder; history: PanelOrder[]; onClose: () => void; onOpen: (id: number) => void;
   onSave: (id: number, patch: { status?: string; notes?: string }) => Promise<string>;
 }) {
   // Observatiile distribuitorului; la „Anulată” se cer intai (de ce se anuleaza).
@@ -240,11 +241,17 @@ function OrderSheet({ storeUrl, order, history, onClose, onOpen, onSave }: {
   const items = itemsOf(order);
   const first = items[0];
   const created = new Date(order.created_at);
-  const firstName = order.customer_name.split(" ")[0] || order.customer_name;
-  const lines = items.map((i) => `${label(i)} × ${i.quantity}`).join(", ");
   // Produsul se deschide in magazinul distribuitorului (ana.olivox.ro/...), in pagina noua.
   const productHref = (i: PanelOrderItem) => (i.page_path ? `${storeUrl.replace(/\/$/, "")}${i.page_path}` : "");
-  const waConfirm = `Bună ziua, ${firstName}! Vă mulțumesc pentru comanda #${order.id}: ${lines}. Total ${order.order_value || 0} lei cu transportul, livrare la ${order.address}. Vă trimit imediat linkul de plată cu cardul, direct către Snep. E corect?`;
+  // Mesajul personal, in numele distribuitorului si al magazinului lui (lib/wa-confirmare).
+  const waConfirm = mesajConfirmare({
+    client: order.customer_name,
+    expeditor: senderName,
+    domeniu: domeniuDinUrl(storeUrl),
+    id: order.id,
+    produse: items,
+    total: Number(order.order_value) || 0,
+  });
   const [copied, setCopied] = useState(false);
   const copyAddress = () => {
     const text = [order.customer_name, order.customer_phone, order.address, order.postal_code].filter(Boolean).join(", ");
