@@ -3057,6 +3057,8 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
   // Produsul comandat: ne trebuie sku-ul si source_url-ul (originalul mysnep),
   // care nu se salveaza pe comanda.
   const [productInfo, setProductInfo] = useState<OrderProductInfo | null>(null);
+  // Acelasi lucru pentru fiecare produs din cos (comenzile cu mai multe produse).
+  const [itemsInfo, setItemsInfo] = useState<Record<number, OrderProductInfo>>({});
   const [judetName, setJudetName] = useState("");
   const [localitateVal, setLocalitateVal] = useState("");
   const [stradaVal, setStradaVal] = useState("");
@@ -3084,6 +3086,24 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
       .catch(() => {});
     return () => { cancelled = true; };
   }, [order.product_id, order.product_slug, auth]);
+
+  const itemIdsKey = Array.isArray(order.items) ? order.items.map((it) => it.product_id).join(",") : "";
+  useEffect(() => {
+    const ids = [...new Set(itemIdsKey.split(",").map(Number).filter((n) => n > 0))];
+    if (!ids.length) { setItemsInfo({}); return; }
+    let cancelled = false;
+    Promise.all(ids.map((id) =>
+      fetch(`/api/admin/products?id=${id}`, { headers: { Authorization: auth } })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null)
+    )).then((list) => {
+      if (cancelled) return;
+      const map: Record<number, OrderProductInfo> = {};
+      for (const d of list) if (d && !d.error && d.id) map[d.id] = d;
+      setItemsInfo(map);
+    });
+    return () => { cancelled = true; };
+  }, [itemIdsKey, auth]);
 
   // Parse address
   useEffect(() => {
@@ -3202,57 +3222,64 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
           mysnep) si randul "Detalii". Imaginea se intinde pe toate trei, de aceea
           butonul de editare sta pe acelasi rand cu "Detalii", nu deasupra.
         */}
-        <div className="ord-head">
-          {productImage && (
-            <img
-              className="ord-head__thumb"
-              src={productImage}
-              alt=""
-              loading="lazy"
-              decoding="async"
-            />
-          )}
-          <div className="ord-head__col">
-            {productName && (
-              <>
-                {productUrl ? (
-                  <a
-                    className="ord-head__name"
-                    href={productUrl}
-                    target="_blank"
-                    rel="noopener"
-                    title="Deschide produsul pe site"
-                  >
-                    {productName}
-                  </a>
-                ) : (
-                  <span className="ord-head__name">{productName}</span>
-                )}
-                {productSku && (
-                  <div className="ord-head__sku">
-                    Cod:{" "}
-                    {productSourceUrl ? (
-                      <a
-                        href={productSourceUrl}
-                        target="_blank"
-                        rel="noopener"
-                        title="Deschide produsul original pe mysnep"
-                      >
-                        {productSku}
-                      </a>
-                    ) : (
-                      <strong>{productSku}</strong>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
+        {(() => {
+          // Fiecare produs din cos arata la fel: miniatura, nume (link pe site),
+          // cod (link catre mysnep) si cantitate x pret. Comenzile vechi, fara
+          // `items`, au un singur produs, luat din coloanele comenzii.
+          type Linie = { name: string; url: string; sku: string; sourceUrl: string; image: string; qty?: string };
+          const items = Array.isArray(order.items) ? order.items : [];
+          const linii: Linie[] = items.length > 0
+            ? items.map((it) => {
+                const info = itemsInfo[it.product_id];
+                const slug = info?.slug || it.product_slug || "";
+                const cat = info?.category_slugs?.[0] || "";
+                return {
+                  name: it.product_name,
+                  url: slug && cat ? `/produse/${cat}/${slug}` : it.page_path || "",
+                  sku: info?.sku || "",
+                  sourceUrl: info?.source_url || "",
+                  image: info?.r2_image_url || info?.image_url || it.image_url || "",
+                  qty: `${it.quantity} × ${it.unit_price} = ${it.line_total} RON`,
+                };
+              })
+            : [{ name: productName, url: productUrl, sku: productSku, sourceUrl: productSourceUrl, image: productImage }];
+          const detalii = (
             <div className="ord-head__row">
               <h3>Detalii</h3>
               <button className="admin-action-btn" onClick={() => setEditing(true)} title="Editeaza">✎</button>
             </div>
-          </div>
-        </div>
+          );
+          const unul = linii.length === 1;
+          return (
+            <>
+              {linii.map((l, i) => (
+                <div className="ord-head" key={i}>
+                  {l.image && <img className="ord-head__thumb" src={l.image} alt="" loading="lazy" decoding="async" />}
+                  <div className="ord-head__col">
+                    {l.name && (l.url ? (
+                      <a className="ord-head__name" href={l.url} target="_blank" rel="noopener" title="Deschide produsul pe site">{l.name}</a>
+                    ) : (
+                      <span className="ord-head__name">{l.name}</span>
+                    ))}
+                    {l.sku && (
+                      <div className="ord-head__sku">
+                        Cod:{" "}
+                        {l.sourceUrl ? (
+                          <a href={l.sourceUrl} target="_blank" rel="noopener" title="Deschide produsul original pe mysnep">{l.sku}</a>
+                        ) : (
+                          <strong>{l.sku}</strong>
+                        )}
+                      </div>
+                    )}
+                    {l.qty && <div className="ord-head__qty">{l.qty}</div>}
+                    {unul && detalii}
+                  </div>
+                </div>
+              ))}
+              {!unul && detalii}
+            </>
+          );
+        })()}
         <table><tbody>
           <tr><td>Nume</td><td>{order.customer_name}</td></tr>
           <tr><td>Telefon</td><td>
@@ -3278,19 +3305,6 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
             );
           })()}
           {order.postal_code && <tr><td>Cod postal</td><td>{order.postal_code}</td></tr>}
-          {Array.isArray(order.items) && order.items.length > 0 && (
-            <tr><td>Produse ({order.items.length})</td><td>
-              {order.items.map((it, i) => (
-                <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", padding: "3px 0" }}>
-                  {it.image_url && <img src={it.image_url} alt="" width={28} height={28} style={{ objectFit: "contain", flexShrink: 0 }} loading="lazy" />}
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    {it.page_path ? <a href={it.page_path} target="_blank" rel="noopener" style={{ color: "var(--color-primary)" }}>{it.product_name}</a> : it.product_name}
-                  </span>
-                  <span style={{ whiteSpace: "nowrap" }}>{it.quantity} × {it.unit_price} = <strong>{it.line_total} RON</strong></span>
-                </div>
-              ))}
-            </td></tr>
-          )}
           <tr><td>Valoare</td><td><strong style={{ color: "var(--color-accent)" }}>{order.order_value || 0} RON</strong>{order.shipping_cost ? <span style={{ color: "var(--color-text-muted)", fontSize: "0.75rem" }}> (din care {order.shipping_cost} RON transport)</span> : null}</td></tr>
           {order.observations && <tr><td>Obs</td><td style={{ whiteSpace: "pre-line" }}>{order.observations}</td></tr>}
           {order.distributor_notes && <tr><td>Obs distribuitor</td><td style={{ whiteSpace: "pre-line" }}>{order.distributor_notes}</td></tr>}
