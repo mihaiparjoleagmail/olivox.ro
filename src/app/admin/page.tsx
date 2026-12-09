@@ -3290,15 +3290,13 @@ function OrderDetails({ order, auth, onUpdate }: { order: Order; auth: string; o
           </td></tr>
           {order.customer_email && <tr><td>Email</td><td>{order.customer_email}</td></tr>}
           {order.birth_date && <tr><td>Data nasterii</td><td>{order.birth_date}</td></tr>}
-          {judetName && <tr><td>Județ</td><td>{judetName}</td></tr>}
-          {localitateVal && <tr><td>Localitate</td><td>{localitateVal}</td></tr>}
           {(() => {
             // Judet / Localitate / Adresa pe randuri separate, din coloanele comenzii.
             const a = adresaComenzii(order);
             if (!a.judet && !a.localitate) return <tr><td>Adresa</td><td>{order.address}</td></tr>;
             return (
               <>
-                <tr><td>Judet</td><td>{a.judet || "-"}</td></tr>
+                <tr><td>Județ</td><td>{a.judet || "-"}</td></tr>
                 <tr><td>Localitate</td><td>{a.localitate || "-"}</td></tr>
                 <tr><td>Adresa</td><td>{a.strada || "-"}</td></tr>
               </>
