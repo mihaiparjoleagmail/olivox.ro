@@ -1,8 +1,18 @@
-// SMS prin smsadvert.ro: acelasi cont si aceeasi integrare ca la tablostar.ro / ghidulfunerar.ro
-// (copiat din E:\tablostar\site\src\lib\sms.ts, testat in productie acolo).
-// Token: SMS_API_TOKEN (Vercel, Production).
+// Trimitere SMS prin smso.ro, contul comun al site-urilor (din 24 dec. 2026, inainte smsadvert.ro).
+// Documentatia: https://api-docs.smso.ro. In Vercel: SMSO_API_KEY (expira la 365 de zile de la
+// generare) si, optional, SMSO_SENDER_ID (implicit 4, numarul scurt).
 
-const SMS_API_URL = "https://www.smsadvert.ro/api/sms/";
+const SMSO_URL = "https://app.smso.ro/api/v1/send";
+
+const ERORI: Record<number, string> = {
+  400: "cerere invalida",
+  401: "cheie API invalida sau expirata",
+  402: "credit insuficient",
+  403: "mesajul contine cuvinte interzise",
+  405: "destinatarul s-a dezabonat",
+  409: "prea multe mesaje pe minut",
+  422: "numar international nepermis",
+};
 
 /** SMS-urile standard nu au diacritice. */
 function stripDiacritics(text: string): string {
@@ -31,26 +41,43 @@ export function isMobileRo(raw: string | null | undefined): boolean {
   return n != null && n.startsWith("+407");
 }
 
-export async function sendSms(phone: string, message: string): Promise<{ ok: boolean; error?: string }> {
-  const token = process.env.SMS_API_TOKEN;
-  if (!token) return { ok: false, error: "SMS_API_TOKEN nu este configurat" };
-  const normalized = normalizePhoneSms(phone);
-  if (!normalized || !isMobileRo(normalized)) return { ok: false, error: `Numar non-mobil (${phone})` };
+/**
+ * „marketing” (implicit): smso.ro nu trimite celor dezabonati la ei. Toate SMS-urile
+ * magazinului (cos abandonat, cerere de recenzie) sunt de tipul asta.
+ * Textul erorii conteaza: „credit” opreste coada, „HTTP …” permite reincercarea (sms-recenzii.ts).
+ */
+export async function sendSms(
+  phone: string,
+  message: string,
+  type: "marketing" | "transactional" = "marketing"
+): Promise<{ ok: boolean; error?: string }> {
+  const key = process.env.SMSO_API_KEY?.replace(/\s+/g, "");
+  if (!key) {
+    console.warn("[sms] SMSO_API_KEY nu este configurat — trimitere sarita.");
+    return { ok: false, error: "SMSO_API_KEY not configured" };
+  }
+  const to = normalizePhoneSms(phone);
+  if (!to || !isMobileRo(to)) {
+    return { ok: false, error: `Numar non-mobil (${phone}) — SMS-ul nu se poate livra.` };
+  }
   try {
-    const res = await fetch(SMS_API_URL, {
+    const res = await fetch(SMSO_URL, {
       method: "POST",
-      headers: {
-        Authorization: token.startsWith("Bearer ") ? token : `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ phone: normalized, shortTextMessage: stripDiacritics(message), sendAsShort: true }),
+      headers: { "X-Authorization": key, Accept: "application/json" },
+      body: new URLSearchParams({ sender: process.env.SMSO_SENDER_ID?.trim() || "4", to, body: stripDiacritics(message), type }),
     });
-    if (!res.ok) {
-      const body = await res.text().catch(() => "");
-      console.error(`[sms] HTTP ${res.status}:`, body);
-      return { ok: false, error: `HTTP ${res.status}` };
+    const text = await res.text().catch(() => "");
+    let json: { status?: number; responseToken?: string } = {};
+    try {
+      json = JSON.parse(text);
+    } catch {
+      // raspuns care nu e JSON
     }
-    return { ok: true };
+    // Codul poate veni si in corp, nu doar ca status HTTP.
+    const cod = res.ok ? json.status ?? res.status : res.status;
+    if (cod === 200 && json.responseToken) return { ok: true };
+    console.error(`[sms] smso ${cod}:`, text.slice(0, 200));
+    return { ok: false, error: `HTTP ${cod} ${ERORI[cod] ?? "raspuns neasteptat"}` };
   } catch (err) {
     console.error("[sms] fetch error:", err);
     return { ok: false, error: String(err) };
