@@ -128,6 +128,7 @@ export default async function ProductPage({ params }: Props) {
       </section>
 
       <OrderForm
+        key={product.id}
         product={{
           id: product.id,
           name: product.name,
