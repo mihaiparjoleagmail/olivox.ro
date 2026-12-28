@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { supabase } from "./supabase";
+import { collapseVariants, variantInfo } from "./variants";
 
 // Citirile de catalog pentru /produse/[slug] si /produse/[slug]/[product].
 //
@@ -45,6 +46,7 @@ export interface ProductRow {
   meta_description: string | null;
   keywords: string | null;
   category_slugs: string[] | null;
+  variants: unknown;
 }
 
 export interface CategoryRow {
@@ -66,6 +68,15 @@ export interface CategoryProduct {
   r2_image_url: string | null;
   image_url: string | null;
   stock_status: string | null;
+  /** Grupul de variante pe care il reprezinta cardul (lib/variants.ts). */
+  variantGroup: string | null;
+  variantCount: number;
+}
+
+export interface VariantOption {
+  id: number;
+  slug: string;
+  label: string;
 }
 
 // null = produsul nu exista (raspuns valid, se memoreaza).
@@ -74,7 +85,7 @@ export const getProductCached = unstable_cache(
     const { data, error } = await supabase
       .from("products")
       .select(
-        "id, name, slug, short_description, description, ingredients, warnings, usage_info, certifications, datasheet_url, datasheet_r2_url, price, currency, sku, quantity, points, stock_status, r2_image_url, image_url, meta_title, meta_description, keywords, category_slugs"
+        "id, name, slug, short_description, description, ingredients, warnings, usage_info, certifications, datasheet_url, datasheet_r2_url, price, currency, sku, quantity, points, stock_status, r2_image_url, image_url, meta_title, meta_description, keywords, category_slugs, variants"
       )
       .eq("slug", slug)
       .limit(1)
@@ -82,7 +93,7 @@ export const getProductCached = unstable_cache(
     if (error) throw new Error(`produs ${slug}: ${error.message}`);
     return (data as ProductRow) || null;
   },
-  ["olivox-product"],
+  ["olivox-product-v2"],
   { revalidate: TTL, tags: [CATALOG_TAG] }
 );
 
@@ -107,12 +118,30 @@ export const getCategoryProductsCached = unstable_cache(
   async (slug: string): Promise<CategoryProduct[]> => {
     const { data, error } = await supabase
       .from("products")
-      .select("id, name, slug, price, currency, r2_image_url, image_url, stock_status")
+      .select("id, name, slug, price, currency, r2_image_url, image_url, stock_status, source_id, variants")
       .contains("category_slugs", [slug])
       .order("id", { ascending: false });
     if (error) throw new Error(`produse ${slug}: ${error.message}`);
-    return (data || []) as CategoryProduct[];
+    // Un grup de variante apare o singura data, prin produsul lui principal.
+    return collapseVariants(data || []).map(({ variants: _v, source_id: _s, ...p }) => p) as CategoryProduct[];
   },
-  ["olivox-category-products"],
+  ["olivox-category-products-v2"],
+  { revalidate: TTL, tags: [CATALOG_TAG] }
+);
+
+// Variantele disponibile ale unui grup, in ordinea din selector.
+export const getVariantOptionsCached = unstable_cache(
+  async (group: string): Promise<VariantOption[]> => {
+    const { data, error } = await supabase
+      .from("products")
+      .select("id, slug, variants")
+      .contains("variants", JSON.stringify([{ group }]));
+    if (error) throw new Error(`variante ${group}: ${error.message}`);
+    return (data || [])
+      .map((p) => ({ id: p.id as number, slug: p.slug as string, v: variantInfo(p.variants)! }))
+      .sort((a, b) => a.v.sort - b.v.sort)
+      .map(({ id, slug, v }) => ({ id, slug, label: v.label }));
+  },
+  ["olivox-variant-options"],
   { revalidate: TTL, tags: [CATALOG_TAG] }
 );

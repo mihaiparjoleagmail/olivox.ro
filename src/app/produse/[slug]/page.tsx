@@ -1,6 +1,7 @@
 import { getCategoryCached, getCategoryProductsCached } from "@/lib/catalog-cache";
 import type { Metadata } from "next";
 import { displayPrice } from "@/lib/price";
+import { variantCountLabel } from "@/lib/variants";
 import { pillarsForCategory } from "@/lib/pillars";
 
 interface Props {
@@ -165,6 +166,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
               </div>
               <div className="product-card__info">
                 <h3 className="product-card__name">{prod.name}</h3>
+                {prod.variantCount > 1 && <span className="product-card__variants">{variantCountLabel(prod.variantCount)}</span>}
                 <div className="product-card__bottom">
                   <span className="product-card__price">{displayPrice(prod.price)} RON</span>
                   <div className="product-card__stars">

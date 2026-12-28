@@ -2516,6 +2516,45 @@ a.pagination__btn {
   line-height: 1.55;
 }
 
+.pd-variants__label { margin: 0 0 8px; font-size: 0.95rem; }
+.pd-variants__count { color: var(--color-text-muted); font-size: 0.88rem; }
+.pd-variants__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pd-variants__opt {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.92rem;
+  line-height: 1.25;
+  text-decoration: none;
+  transition: border-color var(--transition), background var(--transition);
+}
+.pd-variants__opt:hover { border-color: var(--color-primary); }
+.pd-variants__opt:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.pd-variants__opt[aria-current] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 700;
+}
+.product-card__variants {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
 .pd-hero__price-row {
   display: flex;
   align-items: baseline;

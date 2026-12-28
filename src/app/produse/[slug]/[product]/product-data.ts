@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { getProductCached, getCategoryCached, getCategoryProductsCached } from "@/lib/catalog-cache";
+import { getProductCached, getCategoryCached, getCategoryProductsCached, getVariantOptionsCached } from "@/lib/catalog-cache";
 
 export type { ProductRow } from "@/lib/catalog-cache";
 
@@ -13,10 +13,13 @@ export const getCategoryName = cache(async (slug: string): Promise<string> => {
   return category?.name || slug.replace(/-/g, " ");
 });
 
+// Variantele grupului din care face parte produsul.
+export const getVariantOptions = cache((group: string) => getVariantOptionsCached(group));
+
 // Same-category products, used for the internal-linking block at the bottom.
-export const getRelatedProducts = cache(async (categorySlug: string, excludeSlug: string) => {
+export const getRelatedProducts = cache(async (categorySlug: string, excludeSlug: string, excludeGroup?: string) => {
   const all = await getCategoryProductsCached(categorySlug);
-  return all.filter((p) => p.slug !== excludeSlug).slice(0, 8);
+  return all.filter((p) => p.slug !== excludeSlug && (!excludeGroup || p.variantGroup !== excludeGroup)).slice(0, 8);
 });
 
 export function stripHtml(html: string | null): string {

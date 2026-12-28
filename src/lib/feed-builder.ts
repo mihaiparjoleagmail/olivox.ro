@@ -1,3 +1,4 @@
+import { variantInfo } from "./variants";
 import { supabase } from "@/lib/supabase";
 
 const BASE = "https://olivox.ro";
@@ -27,6 +28,8 @@ interface FeedProduct {
   meta_description: string | null;
   gallery: string[] | null;
   imported_at: string | null;
+  source_id: string | null;
+  variants: unknown;
 }
 
 interface FeedStats {
@@ -65,7 +68,7 @@ async function fetchAllProducts(): Promise<FeedProduct[]> {
   while (true) {
     const { data, error } = await supabase
       .from("products")
-      .select("id, name, slug, sku, image_url, r2_image_url, short_description, description, price, old_price, currency, stock_status, category_slugs, meta_title, meta_description, gallery, imported_at")
+      .select("id, name, slug, sku, image_url, r2_image_url, short_description, description, price, old_price, currency, stock_status, category_slugs, meta_title, meta_description, gallery, imported_at, source_id, variants")
       .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
     if (error || !data || data.length === 0) break;
@@ -215,6 +218,13 @@ export async function buildFeed(platform: FeedPlatform): Promise<{ xml: string; 
   const parts: string[] = [];
 
   for (const p of products) {
+    // Parfumurile „inspirate de” poarta nume de marci straine; Merchant Center poate
+    // suspenda contul pentru asta. In feed raman doar cele doua principale, de dinainte.
+    const variant = variantInfo(p.variants);
+    if (variant && variant.group !== p.source_id && p.category_slugs?.includes("parfumuri-inspirate")) {
+      skipped++;
+      continue;
+    }
     const img = p.r2_image_url || p.image_url;
     if (!p.slug || !img || !p.category_slugs || p.category_slugs.length === 0 || !p.price) {
       skipped++;

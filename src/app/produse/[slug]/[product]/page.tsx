@@ -1,8 +1,10 @@
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { getProduct, getRelatedProducts, stripHtml } from "./product-data";
+import { getProduct, getRelatedProducts, getVariantOptions, stripHtml } from "./product-data";
 import { getSiteConfig } from "@/lib/site-config";
 import OrderForm from "./OrderForm";
+import VariantPicker from "./VariantPicker";
+import { variantInfo, variantCountLabel } from "@/lib/variants";
 import { displayPrice } from "@/lib/price";
 import { pillarForProduct } from "@/lib/pillars";
 import { productDisplayName } from "@/lib/product-title";
@@ -68,7 +70,9 @@ export default async function ProductPage({ params }: Props) {
   const hasProspect = Boolean(
     product.ingredients || product.usage_info || product.warnings || product.certifications || datasheet
   );
-  const related = await getRelatedProducts(categorySlug, product.slug);
+  const variant = variantInfo(product.variants);
+  const variantOptions = variant ? await getVariantOptions(variant.group) : [];
+  const related = await getRelatedProducts(categorySlug, product.slug, variant?.group);
   const { shippingCost, shippingTiers, shippingLabel } = await getSiteConfig();
   const pillar = pillarForProduct(product.slug, product.name);
 
@@ -104,6 +108,10 @@ export default async function ProductPage({ params }: Props) {
           <h1 className="pd-hero__name">{product.name}</h1>
 
           {shortClipped && <p className="pd-hero__short">{shortClipped}</p>}
+
+          {variant && (
+            <VariantPicker options={variantOptions} currentId={product.id} axis={variant.axis} categorySlug={categorySlug} />
+          )}
 
           {hasProspect && (
             <a href="#prospect" className="pd-hero__prospect">
@@ -217,6 +225,7 @@ export default async function ProductPage({ params }: Props) {
                 </div>
                 <div className="product-card__info">
                   <h3 className="product-card__name">{r.name}</h3>
+                  {r.variantCount > 1 && <span className="product-card__variants">{variantCountLabel(r.variantCount)}</span>}
                   <div className="product-card__bottom">
                     <span className="product-card__price">{displayPrice(r.price)} {r.currency || "RON"}</span>
                     <div className="product-card__stars">

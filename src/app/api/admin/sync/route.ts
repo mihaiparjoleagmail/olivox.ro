@@ -3,6 +3,7 @@ import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
 import { getMysnepCookies } from "@/lib/mysnep-session";
 import { fetchSupplierPrice, fetchSupplierCatalog, fetchCategoryUrls, normalizeName, supplierId, type SupplierProduct } from "@/lib/mysnep";
 import { displayPrice } from "@/lib/price";
+import { variantInfo } from "@/lib/variants";
 
 /**
  * Cate categorii mysnep se citesc intr-o singura executie de functie. Sub
@@ -13,6 +14,35 @@ import { displayPrice } from "@/lib/price";
  * fiecare fiind o executie noua, sub pragul care declanseaza blocajul.
  */
 const CATEGORY_BATCH_SIZE = 5;
+
+/**
+ * Variantele (arome, parfumuri...) nu au card in listari, doar pagina proprie. Ele
+ * intra in plan ca "varianta:<id produs>", in loturi separate, citite cate 4 odata.
+ */
+const VARIANT_PREFIX = "varianta:";
+const VARIANT_BATCH_SIZE = 20;
+
+async function readVariants(ids: number[], cookies: string, onRead: (n: number, name: string) => void): Promise<SupplierProduct[]> {
+  const { data, error } = await supabase.from("products").select("id, name, sku, source_url").in("id", ids);
+  if (error) throw error;
+  const rows = data || [];
+  const out: SupplierProduct[] = [];
+  let next = 0;
+  let done = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (next < rows.length) {
+      const p = rows[next++];
+      const r = await fetchSupplierPrice(p.source_url, cookies);
+      onRead(++done, p.name);
+      // Ce nu s-a putut citi se reia la comparatie, impreuna cu celelalte negasite.
+      if (r.ok) out.push({
+        sku: String(p.sku || ""), name: p.name, url: p.source_url, price: r.price,
+        distributorPrice: r.distributorPrice ?? null, available: r.available ?? null, category: "",
+      });
+    }
+  }));
+  return out;
+}
 
 const ADMIN_USER = process.env.ADMIN_USER || "admin";
 const ADMIN_PASS = process.env.ADMIN_PASS || "olivox2026!";
@@ -102,7 +132,7 @@ function buildCategoryMap(
     // dupa cod in harta furnizorului nu mai merge: cheia ei include si numele,
     // ca sa incapa variantele de marime cu acelasi cod.
     const sup = match(p);
-    if (!sup) continue;
+    if (!sup || !sup.category) continue;
     for (const slug of p.category_slugs || []) {
       votes[sup.category] ||= {};
       votes[sup.category][slug] = (votes[sup.category][slug] || 0) + 1;
@@ -195,17 +225,35 @@ export async function POST(request: Request) {
           for (let i = 0; i < categories.length; i += CATEGORY_BATCH_SIZE) {
             batches.push(categories.slice(i, i + CATEGORY_BATCH_SIZE));
           }
+          // Toate variantele, in afara produsului principal, care are card in listare.
+          const { data: vr, error: vErr } = await supabase
+            .from("products").select("id, source_id, source_url, variants").not("variants", "is", null);
+          if (vErr) throw vErr;
+          const variantIds = (vr || [])
+            .filter((p) => { const v = variantInfo(p.variants); return v && v.group !== p.source_id && p.source_url; })
+            .map((p) => `${VARIANT_PREFIX}${p.id}`);
+          for (let i = 0; i < variantIds.length; i += VARIANT_BATCH_SIZE) {
+            batches.unshift(variantIds.slice(i, i + VARIANT_BATCH_SIZE));
+          }
           send({ type: "plan", batches });
           return;
         }
 
         // Pasul 2: citim DOAR lotul cerut si il combinam cu ce a strans clientul.
-        send({ type: "start", label: `Se citesc ${body.categories.length} categorii de la furnizor...` });
+        send({ type: "start", label: "Se citeste catalogul de la furnizor..." });
+
+        const variantIds = body.categories.filter((c) => c.startsWith(VARIANT_PREFIX)).map((c) => Number(c.slice(VARIANT_PREFIX.length)));
+        const categories = body.categories.filter((c) => !c.startsWith(VARIANT_PREFIX));
 
         const { products: batchProducts, expired: batchExpired, partial: batchPartial, failures: batchFailures } =
-          await fetchSupplierCatalog(cookies, body.categories, (pages, _t, label) => {
+          await fetchSupplierCatalog(cookies, categories, (pages, _t, label) => {
             send({ type: "progress", stage: "catalog", pages, label });
           });
+
+        if (variantIds.length) {
+          const read = await readVariants(variantIds, cookies, (pages, label) => send({ type: "progress", stage: "catalog", pages, label }));
+          for (const p of read) batchProducts.set(`${p.sku}::${normalizeName(p.name)}`, p);
+        }
 
         const merged = new Map<string, SupplierProduct>();
         for (const p of body.accumulated || []) merged.set(`${p.sku}::${normalizeName(p.name)}`, p);
