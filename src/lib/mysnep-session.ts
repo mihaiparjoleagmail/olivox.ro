@@ -3,7 +3,8 @@
  *
  * In Admin -> Setari -> mysnep se salveaza o singura data utilizatorul si
  * parola contului de distribuitor. Site-ul se logheaza singur pe mysnep.com
- * (acelasi formular ca in browser: POST /login.html cu azione=login), pune
+ * (acelasi formular ca in browser: POST /login-incaricato.html cu azione=login;
+ * din dec. 2026 /login.html e doar pentru clienti si respinge codul de distribuitor), pune
  * limba romana si tara Romania (preturi in RON) si pastreaza cookie-ul
  * PHPSESSID rezultat in setari. Cand sesiunea expira, sincronizarea o
  * reinnoieste automat inainte sa citeasca preturile.
@@ -17,6 +18,8 @@ import { normalizeCookies } from "./mysnep";
 const BASE = "https://www.mysnep.com";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36";
 const KEY = "mysnep";
+/** Intrarea distribuitorilor („Accedi come incaricato”), cu codul de identificare. */
+const LOGIN = "/login-incaricato.html";
 
 export interface MysnepSettings { cookies?: string; username?: string; password?: string; logged_in_at?: string }
 
@@ -71,7 +74,7 @@ async function request(agent: Agent, jar: Jar, path: string, form?: Record<strin
         "User-Agent": UA,
         "Accept-Language": "ro-RO,ro;q=0.9,it;q=0.8",
         Connection: "close",
-        Referer: `${BASE}/login.html`,
+        Referer: `${BASE}${LOGIN}`,
         ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
         ...(jar.toString() ? { Cookie: jar.toString() } : {}),
       },
@@ -90,9 +93,15 @@ async function request(agent: Agent, jar: Jar, path: string, form?: Record<strin
   return "";
 }
 
-/** Pagina e a unui utilizator logat (are iesire din cont, nu formular de login). */
+const hasLoginForm = (html: string) => /name=["']?Password/i.test(html);
+
+/**
+ * Pagina e a unui utilizator logat: are iesire din cont sau antetul site-ului fara butonul
+ * „Accedi come incaricato”, pe care il vad doar vizitatorii.
+ */
 export function looksLoggedIn(html: string): boolean {
-  return /logout|esci\b|deconect/i.test(html) && !/name=["']?Password/i.test(html);
+  if (hasLoginForm(html)) return false;
+  return /logout|\besci\b|deconect/i.test(html) || (html.includes("header--main") && !html.includes("header--incaricati"));
 }
 
 /** Logare pe mysnep cu utilizator + parola; intoarce cookie-ul de sesiune. */
@@ -101,12 +110,14 @@ export async function loginMysnep(username: string, password: string): Promise<{
   const agent = new Agent({ connect: { timeout: 8000 }, headersTimeout: 15000, bodyTimeout: 15000 });
   const jar = new Jar();
   try {
-    await request(agent, jar, "/login.html");
-    await request(agent, jar, "/login.html", { azione: "login", redirect_to: "", Username: username, Password: password });
+    const form = await request(agent, jar, LOGIN);
+    if (!hasLoginForm(form)) return { ok: false, error: "mysnep și-a schimbat pagina de autentificare. Datele tale pot fi corecte; trebuie actualizată conectarea din site." };
+    const raspuns = await request(agent, jar, LOGIN, { azione: "login", redirect_to: "", Username: username, Password: password });
     // limba romana + tara Romania, ca in browser (preturi in RON)
     await request(agent, jar, "/templates/frontend/custom/includes/cambia_lingua.php", { azione: "cambia_lingua", ID_nuova_lingua: "2", ID_nazione_registrazione: "", pagina_di_provenienza: "/" });
     await request(agent, jar, "/templates/frontend/custom/includes/cambia_nazionev.php", { azione: "cambia_nazionev", ID_nazionev: "2", pagina_di_provenienza: "/" });
     const home = await request(agent, jar, "/");
+    if (!looksLoggedIn(home) && !hasLoginForm(raspuns)) return { ok: false, error: "mysnep a răspuns altfel decât de obicei după autentificare. Încearcă din nou; dacă se repetă, trebuie actualizată conectarea din site." };
     if (!looksLoggedIn(home)) return { ok: false, error: "mysnep nu a acceptat utilizatorul sau parola. Verifică datele (sunt cele cu care intri pe mysnep.com)." };
     return { ok: true, cookies: jar.toString() };
   } catch (e) {
