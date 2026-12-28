@@ -8,6 +8,8 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from "@dnd-kit/utilities";
 import { getAdminAuth, setAdminAuth, clearAdminAuth } from "@/lib/admin-auth";
 import { adresaComenzii, compuneAdresa } from "@/lib/address";
+import type { RecoveryState } from "@/lib/cart-recovery";
+import { isMobileRo } from "@/lib/sms";
 import { paginaProdusHref } from "@/lib/cart-links";
 import DistributorsPanel from "./DistributorsPanel";
 import { mesajConfirmare } from "@/lib/wa-confirmare";
@@ -3568,6 +3570,31 @@ function visitInfo(snapshot: Record<string, unknown> | null | undefined) {
 
 const BTN2: React.CSSProperties = { padding: "5px 12px", height: "auto", fontSize: "0.75rem", fontWeight: 600, border: "1.5px solid var(--color-border)", borderRadius: 6, background: "var(--color-surface)", color: "var(--color-text)", cursor: "pointer", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4, fontFamily: "var(--font)" };
 
+/**
+ * Mesajele automate ale unui cos abandonat (snapshot.recovery, scris de api/cron/abandoned-carts):
+ * cand au plecat emailul si SMS-ul sau de ce nu, si daca clientul a deschis linkul.
+ */
+function RecoveryStatus({ cart }: { cart: AbandonedCart }) {
+  const r = (cart.snapshot?.recovery || {}) as RecoveryState & { opened_via?: string };
+  const cand = (iso: string) =>
+    new Date(iso).toLocaleString("ro-RO", { timeZone: "Europe/Bucharest", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const preaVechi = Date.now() - new Date(cart.last_seen_at).getTime() > 7 * 86400_000;
+  const stare = (sentAt: string | undefined, areContact: boolean, lipsa: string) =>
+    sentAt ? { text: `trimis ${cand(sentAt)}`, ok: true }
+      : { text: !areContact ? lipsa : cart.resolved_at || preaVechi ? "netrimis" : "încă netrimis", ok: false };
+  const email = stare(r.email_sent_at, /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((cart.customer_email || "").trim()), "fără adresă validă");
+  const sms = stare(r.sms_sent_at, isMobileRo(cart.customer_phone), "fără număr de mobil românesc");
+  const via = r.opened_via === "sms" ? " din SMS" : r.opened_via === "email" ? " din email" : "";
+  const link = r.opened_at ? { text: `deschis${via} ${cand(r.opened_at)}`, ok: true } : { text: "nedeschis", ok: false };
+  return (
+    <div data-recovery={cart.id} style={{ display: "flex", gap: "4px 16px", flexWrap: "wrap", fontSize: "0.78rem", marginBottom: 8 }}>
+      {[["Email", email] as const, ["SMS", sms] as const, ...(email.ok || sms.ok || link.ok ? [["Link", link] as const] : [])].map(([nume, st]) => (
+        <span key={nume} style={{ color: st.ok ? "#047857" : "var(--color-text-muted)" }}>{st.ok ? "✓ " : ""}<strong>{nume}:</strong> {st.text}</span>
+      ))}
+    </div>
+  );
+}
+
 // ===== ABANDONED CARTS PANEL =====
 function AbandonedCartsPanel({ auth, onCountUpdate }: { auth: string; onCountUpdate: (n: number) => void }) {
   const [rows, setRows] = useState<AbandonedCart[]>([]);
@@ -3675,6 +3702,8 @@ function AbandonedCartsPanel({ auth, onCountUpdate }: { auth: string; onCountUpd
                     {f.address}
                   </div>
                 )}
+
+                <RecoveryStatus cart={f} />
 
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {!f.resolved_at && <button className="admin-add-btn" onClick={() => toggleResolved(f.id, false)} style={{ background: "#10b981", padding: "4px 10px", fontSize: "0.75rem" }}>Marcheaza rezolvat</button>}

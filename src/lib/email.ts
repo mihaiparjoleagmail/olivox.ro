@@ -112,7 +112,7 @@ export async function sendOrderEmail(data: OrderEmailData) {
 </html>`;
 
   const { error } = await resend.emails.send({
-    from: config.emailFrom || "Olivox <no-reply@ghidulfunerar.ro>",
+    from: config.emailFrom || "Olivox <no-reply@olivox.ro>",
     to: adminEmail,
     subject: `${data.distributor ? `[${data.distributor.name}] ` : ""}Comanda #${data.order_id} — ${data.product_name || "produs Snep"}`,
     html,
@@ -187,6 +187,8 @@ export async function sendClientEmail(data: OrderEmailData) {
 
   const { error } = await resend.emails.send({
     from: config.emailFrom,
+    // expeditorul e no-reply si olivox.ro nu primeste emailuri: raspunsurile merg la emailAdmin
+    replyTo: config.emailAdmin || undefined,
     to: data.customer_email,
     subject: `Comanda #${data.order_id} confirmata — ${config.siteName}`,
     html,
@@ -305,6 +307,6 @@ export async function sendAbandonedCartEmail(data: AbandonedCartEmailData) {
   if (!RESEND_API_KEY) throw new Error("RESEND_API_KEY nu este configurat");
   const config = await getSiteConfig();
   const { subject, html } = buildAbandonedCartEmail(data, config);
-  const { error } = await resend.emails.send({ from: config.emailFrom, to: data.customer_email, subject, html });
+  const { error } = await resend.emails.send({ from: config.emailFrom, replyTo: config.emailAdmin || undefined, to: data.customer_email, subject, html });
   if (error) throw error;
 }
