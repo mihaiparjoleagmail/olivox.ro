@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
 import { getMysnepCookies } from "@/lib/mysnep-session";
-import { fetchSupplierPrice, fetchSupplierCatalog, fetchCategoryUrls, normalizeCookies, normalizeName, type SupplierProduct } from "@/lib/mysnep";
+import { fetchSupplierPrice, fetchSupplierCatalog, fetchCategoryUrls, normalizeName, supplierId, type SupplierProduct } from "@/lib/mysnep";
 import { displayPrice } from "@/lib/price";
 
 /**
@@ -151,7 +151,8 @@ interface SyncBatchBody {
 
 /**
  * POST — citeste catalogul furnizorului din paginile de categorie si il compara
- * cu al nostru. NU scrie nimic; scrierea se face din /apply, dupa confirmare.
+ * cu al nostru. Nu schimba preturi, stoc sau continut: asta se face din /apply,
+ * dupa confirmare. Singura scriere e linkul spre mysnep, cand cel vechi a murit.
  *
  * Doi pasi, controlati de client (vezi CATEGORY_BATCH_SIZE mai sus):
  *  1. POST fara `categories` in body -> intoarce planul de loturi (`{type:"plan"}`).
@@ -225,13 +226,13 @@ export async function POST(request: Request) {
         if (expired) {
           send({
             type: "error",
-            error: "Sesiunea mysnep a expirat — paginile se incarca fara preturi. Pune un PHPSESSID nou in Setari -> mysnep.",
+            error: "Sesiunea mysnep a expirat în timpul citirii. Intră în Setări -> mysnep, apasă „Conectează-te” și pornește din nou sincronizarea.",
           });
           controller.close();
           return;
         }
         if (supplier.size === 0) {
-          send({ type: "error", error: "Nu s-a citit niciun produs de pe mysnep. Verifica sesiunea." });
+          send({ type: "error", error: "Conectarea la mysnep e în regulă, dar nu s-a putut citi niciun produs: cel mai probabil și-au schimbat paginile, iar citirea lor trebuie actualizată în site. Nu s-a modificat nimic la noi." });
           controller.close();
           return;
         }
@@ -250,11 +251,15 @@ export async function POST(request: Request) {
          * EaseLine furnizorul foloseste acelasi cod pentru toate marimile
          * ("GENUNCHIERA ... - L" si "- XXL" au amandoua 4000506) si le distinge
          * prin nume, in timp ce la noi codurile au sufix de marime (4000506MLP).
-         * Deci: intai pe nume (unic si la ei, si la noi), apoi pe cod exact.
+         * Deci: intai dupa id-ul din link (nu se schimba la redenumire), apoi pe
+         * nume (unic si la ei, si la noi), apoi pe cod exact.
          */
+        const supplierById = new Map<string, SupplierProduct>();
         const supplierByName = new Map<string, SupplierProduct>();
         const supplierBySku = new Map<string, SupplierProduct[]>();
         for (const sup of supplier.values()) {
+          const sid = supplierId(sup.url);
+          if (sid && !supplierById.has(sid)) supplierById.set(sid, sup);
           const n = normalizeName(sup.name);
           if (!supplierByName.has(n)) supplierByName.set(n, sup);
           const list = supplierBySku.get(sup.sku) || [];
@@ -263,6 +268,9 @@ export async function POST(request: Request) {
         }
 
         const matchOurs = (p: ProductRow): SupplierProduct | null => {
+          const ownId = supplierId(p.source_url);
+          const byId = ownId ? supplierById.get(ownId) : undefined;
+          if (byId) return byId;
           const byName = supplierByName.get(normalizeName(p.name));
           if (byName) return byName;
           if (!p.sku) return null;
@@ -310,10 +318,46 @@ export async function POST(request: Request) {
         }> = [];
         let unchanged = 0;
 
+        /*
+         * Variantele (gramaje, arome, culori) nu au card propriu in listari, ci stau
+         * in meniul altui produs. Ce nu gasim in listari cautam direct pe pagina lui,
+         * cu pret si stoc; "disparut" e doar produsul a carui pagina nu mai exista.
+         */
+        const MAX_DIRECT = 25;
+        const direct = new Map<number, SupplierProduct>();
+        const gone = new Set<number>();
+        const toCheck = ours.filter((p) => !matchOurs(p) && p.source_url);
+        for (const p of toCheck.slice(0, MAX_DIRECT)) {
+          send({ type: "progress", stage: "compare", pages: 0, label: `se verifica pagina: ${p.name}` });
+          const r = await fetchSupplierPrice(p.source_url!, cookies);
+          if (r.ok) {
+            direct.set(p.id, {
+              sku: String(p.sku || ""), name: p.name, url: p.source_url!, price: r.price,
+              distributorPrice: r.distributorPrice ?? null, available: r.available ?? null, category: "",
+            });
+          } else if (r.reason === "gone") gone.add(p.id);
+          else failures.push(`${p.name}: pagina nu a putut fi citita`);
+        }
+        if (toCheck.length > MAX_DIRECT) failures.push(`${toCheck.length - MAX_DIRECT} produse neverificate`);
+
+        // Furnizorul reface uneori produsul sub alt link, iar cel vechi moare.
+        // Il actualizam, ca trimiterile din admin sa ajunga la pagina corecta.
+        let linksFixed = 0;
+
         for (const p of ours) {
-          const sup = matchOurs(p);
+          const listed = matchOurs(p);
+          const sup = listed || direct.get(p.id);
           if (!sup) continue;
-          matchedSupplier.add(`${sup.sku}::${normalizeName(sup.name)}`);
+          if (listed) {
+            matchedSupplier.add(`${listed.sku}::${normalizeName(listed.name)}`);
+            const newId = supplierId(listed.url);
+            if (newId && newId !== supplierId(p.source_url)) {
+              const { error: linkErr } = await supabase
+                .from("products").update({ source_url: listed.url, source_id: `A${newId}` }).eq("id", p.id);
+              if (linkErr) failures.push(`${p.name}: linkul nou nu s-a salvat (${linkErr.message})`);
+              else linksFixed++;
+            }
+          }
           const slug = p.slug;
           const category = (p.category_slugs || [])[0] || "";
 
@@ -357,11 +401,11 @@ export async function POST(request: Request) {
         const baseCode = (sku: string) => sku.replace(/[A-Za-z]+$/, "");
         const newBySku = new Map(newProducts.map((n) => [n.sku, n]));
 
-        // Daca vreo pagina de listare n-a raspuns, nu cunoastem tot catalogul,
-        // deci nu putem spune despre niciun produs ca a disparut de la furnizor.
+        // Disparut = pagina lui nu mai exista la furnizor (verificat mai sus). Fara
+        // link nu avem ce verifica, deci conteaza doar daca am citit tot catalogul.
         for (const p of ours) {
-          if (partial) break;
-          if (matchOurs(p)) continue;
+          if (matchOurs(p) || direct.has(p.id)) continue;
+          if (p.source_url ? !gone.has(p.id) : partial) continue;
           const base = baseCode(String(p.sku));
           const renamed = base !== String(p.sku) ? newBySku.get(base) : undefined;
           missingProducts.push({
@@ -384,8 +428,9 @@ export async function POST(request: Request) {
 
         const result = {
           scannedAt: new Date().toISOString(),
-          partial,
+          partial: partial || failures.length > 0,
           failures,
+          linksFixed,
           supplierTotal: supplier.size,
           ourTotal: ours.length,
           unchanged,

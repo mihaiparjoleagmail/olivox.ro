@@ -63,7 +63,9 @@ export interface SupplierPriceResult {
   /** Toate cifrele de pret gasite, in ordinea din pagina. */
   candidates: PriceCandidate[];
   /** "expired" cand pagina s-a incarcat dar fara sesiune (nu are niciun pret). */
-  reason?: "expired" | "not_found" | "http_error" | "network";
+  reason?: "expired" | "not_found" | "gone" | "http_error" | "network";
+  /** Stocul, din pagina produsului (null = nu scrie nimic). */
+  available?: boolean | null;
   status?: number;
 }
 
@@ -126,17 +128,15 @@ export function extractPriceCandidates(html: string): PriceCandidate[] {
 }
 
 /**
- * Blocul de pret al produsului, exact cum arata pe mysnep (verificat 13 aug 2026):
+ * Pretul de pe pagina produsului (structura mysnep din dec. 2026):
  *
- *   <div id="prod_price">
- *     <strong id="totale_articolo_scontato">RON&nbsp;182,73</strong>
- *     (<strike class="small">RON&nbsp;209,51</strike>)
- *   </div>
+ *   <div class="pricerow--price" id="prezzo_articolo">RON 97,92</div>
+ *   <div class="pricerow--price-strike">(RON 113,22)</div>
  *
- * "scontato" = cu discount, adica pretul NOSTRU de distribuitor. Cifra taiata
- * din <strike> e pretul de catalog, cel platit de clientul final — acela ne
- * intereseaza. Cand produsul nu are discount, <strike> lipseste si singura
- * cifra din bloc e chiar pretul de catalog.
+ * Prima cifra e pretul NOSTRU de distribuitor; cea taiata e pretul de catalog,
+ * platit de clientul final — acela ne intereseaza. Cand produsul nu are
+ * discount, a doua lipseste si singura cifra e chiar pretul de catalog.
+ * Kiturile configurabile au aceleasi doua cifre in <span class="pricefrom">.
  */
 export interface ProductPrices {
   endUser: number | null;
@@ -144,11 +144,12 @@ export interface ProductPrices {
   currency: string;
 }
 
-function extractPriceBlock(html: string): string | null {
-  const start = html.search(/<div[^>]*id\s*=\s*["']prod_price["'][^>]*>/i);
+/** Partea paginii care descrie produsul insusi (fara meniu, cautare, recomandari). */
+function productSection(html: string): string | null {
+  const start = html.search(/<div class="scheda-prodotto[\s"]/i);
   if (start === -1) return null;
-  // Blocul e mic; luam o fereastra generoasa si taiem la primul </div></div>.
-  return html.slice(start, start + 1200);
+  const end = html.indexOf('id="modalImage"', start);
+  return html.slice(start, end === -1 ? undefined : end);
 }
 
 function firstAmount(fragment: string): { value: number; currency: string } | null {
@@ -173,31 +174,24 @@ function ronOnly(amt: { value: number; currency: string } | null): number | null
 }
 
 /**
- * Citeste preturile din blocul #prod_price. Doua forme, ambele intalnite:
- *
- *   cu discount:  <strong id="totale_articolo_scontato">RON 182,73</strong>
- *                 (<strike>RON 209,51</strike>)
- *   fara discount:<strong id="totale_articolo">RON 347,31</strong>
- *
- * Al doilea caz nu are <strike> si foloseste alt id — de aceea nu ne legam de
- * id, ci de <strike>: daca exista, acolo e pretul de catalog si cifra din
- * <strong> e cea de distribuitor; daca nu, singura cifra din bloc e chiar
- * pretul de catalog.
+ * Pretul de catalog + cel de distribuitor. Legatura se face pe cifra taiata:
+ * daca exista, ea e pretul de catalog; daca nu, singura cifra e pretul de catalog.
  */
 export function parseProductPrices(html: string): ProductPrices {
-  const block = extractPriceBlock(html);
-  if (!block) return { endUser: null, distributor: null, currency: "RON" };
+  const section = productSection(html);
+  if (!section) return { endUser: null, distributor: null, currency: "RON" };
 
-  const struck = firstAmount(/<strike[^>]*>([\s\S]{0,80}?)<\/strike>/i.exec(block)?.[1] || "");
-  const strong = firstAmount(/<strong[^>]*>([\s\S]{0,80}?)<\/strong>/i.exec(block)?.[1] || "");
-  const anyAmount = strong || firstAmount(block.slice(0, 400));
-
-  const endUser = struck || anyAmount;
-  const distributor = struck ? anyAmount : null;
+  let shown = firstAmount(/id="prezzo_articolo"[^>]*>([\s\S]{0,80}?)<\/div>/i.exec(section)?.[1] || "");
+  let struck = firstAmount(/class="pricerow--price-strike"[^>]*>([\s\S]{0,80}?)<\/div>/i.exec(section)?.[1] || "");
+  if (!shown) {
+    const from = /class="pricefrom"[^>]*>([\s\S]{0,400}?)<\/p>/i.exec(section)?.[1] || "";
+    shown = firstAmount(from);
+    struck = firstAmount(/line-through[^>]*>([\s\S]{0,80}?)<\/span>/i.exec(from)?.[1] || "");
+  }
 
   return {
-    endUser: ronOnly(endUser),
-    distributor: ronOnly(distributor),
+    endUser: ronOnly(struck || shown),
+    distributor: struck ? ronOnly(shown) : null,
     currency: "RON",
   };
 }
@@ -205,7 +199,7 @@ export function parseProductPrices(html: string): ProductPrices {
 /* =========================================================================
    CATALOGUL FURNIZORULUI
    Paginile de categorie contin, pentru fiecare produs, tot ce ne trebuie:
-   link, nume, "Cod: NNNN", pretul de catalog (<strike>) si cel de distribuitor,
+   link, nume, "Cod. NNNN", pretul de catalog (prezzo-intero) si cel de distribuitor,
    plus disponibilitatea. Le citim de acolo, nu produs cu produs: ~40 de cereri
    in loc de 349.
    ========================================================================= */
@@ -244,7 +238,15 @@ export async function fetchCategoryUrls(cookies: string): Promise<string[]> {
     const html = await fetchWithTimeout(`${BASE}/`, cookies, agent).then((r) => r.text());
     const raw = html.match(/href="([^"]*-AC\d+\.html)"/g) || [];
     // Link-urile apar si ca "../../x-AC4.html" — pastram doar numele fisierului.
-    return [...new Set(raw.map((s) => s.slice(6, -1).replace(/^.*\//, "")))];
+    // Aceeasi categorie apare si sub numele italian (integratori-AC6 = suplimente-AC6);
+    // conteaza id-ul, altfel am citi-o de doua ori.
+    const byId = new Map<string, string>();
+    for (const s of raw) {
+      const file = s.slice(6, -1).replace(/^.*\//, "");
+      const id = /-AC(\d+)\.html$/.exec(file)![1];
+      if (!byId.has(id)) byId.set(id, file);
+    }
+    return [...byId.values()];
   } finally {
     await agent.close();
   }
@@ -293,40 +295,44 @@ function decodeEntities(s: string): string {
 }
 
 /**
- * Disponibilitatea din cardul de listare. Atentie: "indisponibil" contine
- * "disponibil" ca subsir, deci negatiile se verifica primele.
+ * Disponibilitatea, din marcajele explicite ale furnizorului: "Indisponibil" /
+ * "Articol epuizat" sau butonul de cumparare. Altfel null = nu stim, nu atingem stocul.
  */
-export function readAvailability(card: string): boolean | null {
-  const text = card.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ");
-  if (/in?disponibil|non\s*disponibil|esaurito|epuizat|stoc\s*epuizat/i.test(text)) return false;
-  if (/(^|[^a-z])disponibil/i.test(text)) return true;
+export function readAvailability(fragment: string): boolean | null {
+  if (/class="outofstock"|Articol\s+epuizat|articolo\s+esaurito/i.test(fragment)) return false;
+  if (/class="addtocart/i.test(fragment)) return true;
   return null;
+}
+
+/** Id-ul mysnep din link ("...-A3755.html"): ramane acelasi si cand numele se schimba. */
+export function supplierId(url: string | null | undefined): string | null {
+  return /-A(\d+)\.html/i.exec(url || "")?.[1] ?? null;
 }
 
 /** Produsele dintr-o pagina de listare. */
 export function parseListingPage(html: string, category: string): SupplierProduct[] {
   const out: SupplierProduct[] = [];
-  // Fiecare card incepe cu class="product articolo ...". Produsele din widget-uri
-  // (cross-sell) nu au acest container, deci pica singure.
-  const cards = html.split(/class="product articolo/).slice(1);
-  for (const card of cards) {
-    const sku = /Cod:\s*(\d+)/i.exec(card)?.[1];
+  // Fiecare card incepe cu <div class="card-prodotto" id="card-prodotto-ID">. Sablonul
+  // de cautare din antet are aceeasi clasa, dar nu si id-ul, deci pica singur.
+  const cards = html.split(/<div class="card-prodotto"\s+id="card-prodotto-/).slice(1);
+  for (const raw of cards) {
+    const card = raw.split('<div class="pagination')[0];
+    const sku = /class="code"[^>]*>\s*Cod\.?:?\s*([\w-]+)/i.exec(card)?.[1];
     if (!sku) continue;
-    const href = /<a\s+href="([^"]*-A\d+\.html)"/i.exec(card)?.[1];
-    if (!href) continue;
-    const name = decodeEntities(
-      /<a[^>]+title="([^"]+)"/i.exec(card)?.[1] ||
-        /<h3[^>]*class="product-title"[^>]*>\s*<a[^>]*>([\s\S]*?)<br/i.exec(card)?.[1] ||
-        ""
-    );
+    const title = /<h4>\s*<a\s+href="([^"]*-A\d+\.html)"[^>]*>([\s\S]*?)<\/a>/i.exec(card);
+    if (!title) continue;
+    const href = title[1];
+    const name = decodeEntities(title[2].replace(/<[^>]+>/g, " "));
     if (!name) continue;
 
-    const struck = firstAmount(/<strike[^>]*>([\s\S]{0,60}?)<\/strike>/i.exec(card)?.[1] || "");
-    // Fara <strike> produsul nu are discount: singurul pret afisat e cel de catalog.
-    const wFooter = card.split('class="w-footer"')[1] || card;
-    const anyAmount = firstAmount(wFooter.slice(0, 600));
-    const price = ronOnly(struck) ?? ronOnly(anyAmount);
-    const distributorPrice = struck ? ronOnly(firstAmount(wFooter.split("</strike>")[1] || "")) : null;
+    // "RON 55,90 <small class="card-prodotto-prezzo-intero">RON 64,82</small>":
+    // prima e a distribuitorului, a doua cea de catalog. Fara a doua, produsul
+    // nu are discount si singura cifra e cea de catalog.
+    const priceBlock = /class="price-group"[^>]*>([\s\S]*?)<\/div>/i.exec(card)?.[1] || "";
+    const full = firstAmount(/prezzo-intero[^>]*>([\s\S]*?)<\/small>/i.exec(priceBlock)?.[1] || "");
+    const shown = firstAmount(priceBlock.split("<small")[0]);
+    const price = ronOnly(full || shown);
+    const distributorPrice = full ? ronOnly(shown) : null;
 
     out.push({
       sku,
@@ -397,46 +403,52 @@ async function fetchListing(url: string, cookies: string, agent: Agent): Promise
   return null;
 }
 
+/** Cate pagini are categoria, din caseta de paginare ("1 de 5"). */
+function pageCount(html: string): number {
+  return Number(/class="pagination--wrap">\s*<input[^>]*\bmax="(\d+)"/i.exec(html)?.[1] || 0);
+}
+
 /**
- * Toate produsele unei categorii, paginat. Intoarce si cate a declarat pagina
- * ("N articole gasite"), ca apelantul sa poata verifica daca a citit tot.
+ * Toate produsele unei categorii, paginat. `complete` = au raspuns toate paginile
+ * anuntate, iar cele dinaintea ultimei au venit pline.
  */
 async function crawlCategory(
   cat: string,
   cookies: string,
   agent: Agent,
   onPage?: (page: number) => void
-): Promise<{ items: SupplierProduct[]; declared: number; loggedOut: boolean }> {
+): Promise<{ items: SupplierProduct[]; complete: boolean; loggedOut: boolean }> {
   // Cheia include numele: la textilele EaseLine toate marimile au acelasi cod
   // ("GENUNCHIERA ... - L" si "- XXL" au amandoua Cod: 4000506), deci dedupe
   // dupa cod ar arunca variantele si ar face categoria sa para incompleta.
   const byKey = new Map<string, SupplierProduct>();
-  let declared = 0;
+  let complete = true;
   let loggedOut = false;
+  let pages = 1;
 
-  for (let page = 1; page <= 30; page++) {
+  for (let page = 1; page <= Math.min(pages, 30); page++) {
     const url = `${BASE}/${cat}${page > 1 ? `?pag=${page}` : ""}`;
     const html = await fetchListing(url, cookies, agent);
-    if (html === null) break;
+    if (html === null) { complete = false; break; }
     onPage?.(page);
 
-    if (page === 1) declared = Number(/(\d+)\s*articole\s*g[ăa]site/i.exec(html)?.[1] || 0);
-    if (/REGISTRAZIONE|REGISTRARE/i.test(html) && !/logout|esci\b|deconect/i.test(html)) loggedOut = true;
+    if (page === 1) {
+      const n = pageCount(html);
+      if (n === 0) complete = false; // pagina trunchiata sau structura schimbata
+      pages = Math.max(1, n);
+    }
+    if (html.includes("header--incaricati")) loggedOut = true;
 
     const found = parseListingPage(html, cat);
+    if (page < pages && found.length < PER_PAGE) complete = false;
     for (const p of found) {
       const key = `${p.sku}::${normalizeName(p.name)}`;
       if (!byKey.has(key)) byKey.set(key, p);
     }
-
-    // Mergem mai departe cat timp pagina a venit plina sau catalogul declara mai mult.
-    const full = found.length >= PER_PAGE;
-    const moreDeclared = declared > page * PER_PAGE;
-    if (!full && !moreDeclared) break;
-    await sleep(250);
+    if (page < pages) await sleep(250);
   }
 
-  return { items: [...byKey.values()], declared, loggedOut };
+  return { items: [...byKey.values()], complete, loggedOut };
 }
 
 /**
@@ -463,24 +475,23 @@ export async function fetchSupplierCatalog(
 
   try {
     for (const cat of categories) {
-      // mysnep raspunde uneori cu listari trunchiate. Comparam cu numarul pe care
-      // il declara chiar el si reincercam categoria daca am citit mai putin —
-      // altfel produsele necitite ar aparea drept "disparute de la furnizor".
+      // mysnep raspunde uneori cu listari trunchiate. Reincercam categoria daca
+      // n-au venit toate paginile — altfel produsele necitite ar aparea drept "disparute de la furnizor".
       let best: SupplierProduct[] = [];
-      let declared = 0;
+      let complete = false;
       for (let attempt = 0; attempt < 2; attempt++) {
         const r = await crawlCategory(cat, cookies, agent, () => {
           pagesDone++;
           onProgress?.(pagesDone, 0, `${cat}`);
         });
         if (r.loggedOut) sawLogin = true;
-        declared = r.declared;
+        complete = r.complete;
         if (r.items.length > best.length) best = r.items;
-        if (declared === 0 || best.length >= declared) break;
+        if (complete) break;
       }
 
-      if (declared > 0 && best.length < declared) {
-        failures.push(`${cat}: ${best.length}/${declared}`);
+      if (!complete) {
+        failures.push(`${cat}: citita incomplet (${best.length} produse)`);
       }
       for (const p of best) {
         if (p.price != null) sawPrice = true;
@@ -536,13 +547,14 @@ export async function fetchSupplierPrice(
     if (parsed.endUser == null) {
       // Fara sesiune valida pagina nu contine niciun pret, dar contine butonul de
       // login — asa deosebim "cookie expirat" de "produs fara pret".
-      const loggedOut = /REGISTRAZIONE|REGISTRARE|\bLOGIN\b/i.test(html) && !/logout|esci\b|deconect/i.test(html);
+      const loggedOut = html.includes("header--incaricati");
       return {
         ok: false,
         price: null,
         currency: "RON",
         candidates,
-        reason: loggedOut ? "expired" : "not_found",
+        // Un produs retras raspunde tot cu 200, dar pagina nu mai are fisa produsului.
+        reason: loggedOut ? "expired" : productSection(html) ? "not_found" : "gone",
       };
     }
 
@@ -550,6 +562,7 @@ export async function fetchSupplierPrice(
       ok: true,
       price: parsed.endUser,
       distributorPrice: parsed.distributor,
+      available: readAvailability(productSection(html) || ""),
       currency: parsed.currency,
       candidates,
     };
@@ -562,8 +575,8 @@ export async function fetchSupplierPrice(
    PAGINA DE PRODUS — continutul complet
    Tot ce afiseaza mysnep e in HTML-ul livrat (cu sesiune valida), deci se
    citeste cu fetch simplu. Nu e nevoie de Playwright, deci merge si din
-   functiile Vercel. Taburile au id-uri numerice ("20"), care nu sunt selectori
-   CSS valizi — de aceea cautarea se face pe text, nu cu querySelector.
+   functiile Vercel. Sectiunile (Descriere, Ce este inauntru...) se recunosc dupa
+   titlul lor <h4>.
    ========================================================================= */
 
 export interface ProductDetails {
@@ -583,26 +596,39 @@ export interface ProductDetails {
   available: boolean | null;
 }
 
-/**
- * Continutul unui <div id="X">, cu numararea div-urilor imbricate.
- * Comentariile HTML se scot inainte: pagina contine `<!--<div ...>-->`, iar
- * div-ul comentat ar strica numaratoarea si ar taia continutul.
- */
-function divById(html: string, id: string): string | null {
-  const clean = html.replace(/<!--[\s\S]*?-->/g, "");
-  const at = clean.indexOf(`id="${id}"`);
-  if (at === -1) return null;
-  const bodyStart = clean.indexOf(">", at) + 1;
-  if (bodyStart === 0) return null;
+/** Continutul div-ului care incepe la `at`, cu numararea div-urilor imbricate. */
+function divAt(html: string, at: number): string {
+  const bodyStart = html.indexOf(">", at) + 1;
   let depth = 1;
   const tag = /<\/?div\b[^>]*>/gi;
   tag.lastIndex = bodyStart;
   let m: RegExpExecArray | null;
-  while ((m = tag.exec(clean))) {
+  while ((m = tag.exec(html))) {
     depth += m[0][1] === "/" ? -1 : 1;
-    if (depth === 0) return clean.slice(bodyStart, m.index);
+    if (depth === 0) return html.slice(bodyStart, m.index);
   }
-  return null;
+  return "";
+}
+
+/** Primul div cu clasa data (exacta) din fragment. */
+function divByClass(html: string, cls: string): string {
+  const at = html.indexOf(`<div class="${cls}"`);
+  return at === -1 ? "" : divAt(html, at);
+}
+
+/** Sectiunile "Afla mai multe": titlul <h4> + continutul. */
+function detailSections(html: string): Array<{ title: string; body: string }> {
+  // Comentariile se scot intai: un <div> comentat ar strica numaratoarea.
+  const clean = html.replace(/<!--[\s\S]*?-->/g, "");
+  const out: Array<{ title: string; body: string }> = [];
+  const re = /<div class="more-details--item[^"]*"[^>]*>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(clean))) {
+    const item = divAt(clean, m.index);
+    const title = decodeEntities((/<h4[^>]*>([\s\S]*?)<\/h4>/i.exec(item)?.[1] || "").replace(/<[^>]+>/g, " "));
+    out.push({ title, body: divByClass(item, "more-details--content") });
+  }
+  return out;
 }
 
 /** Pastreaza paragrafele si tabelele, scoate stilurile inline si atributele. */
@@ -617,7 +643,7 @@ function cleanHtml(raw: string | null): string {
       // <p> imbricate in <p>, cum vin de la ei — le aplatizam
       .replace(/<p[^>]*>\s*<p[^>]*>/gi, "<p>")
       .replace(/<\/p>\s*<\/p>/gi, "</p>")
-      .replace(/\s(style|class|border|cellpadding|cellspacing|align|width|height)="[^"]*"/gi, "")
+      .replace(/\s(style|class|border|cellpadding|cellspacing|align|width|height)=("[^"]*"|'[^']*')/gi, "")
       .replace(/<p>\s*(&nbsp;|\s)*<\/p>/gi, "")
   );
   return out.replace(/\s+/g, " ").trim();
@@ -654,32 +680,49 @@ export async function fetchProductDetails(
   }
 
   const prices = parseProductPrices(html);
-  if (prices.endUser == null && /REGISTRAZIONE|REGISTRARE/i.test(html) && !/logout|esci\b/i.test(html)) {
-    return { ok: false, reason: "expired" };
+  const section = productSection(html);
+  if (prices.endUser == null && html.includes("header--incaricati")) return { ok: false, reason: "expired" };
+  if (!section) return { ok: false, reason: "produsul nu mai exista la furnizor" };
+
+  const sections = detailSections(html);
+  const byTitle = (re: RegExp) => sections.find((s) => re.test(normalizeName(s.title)))?.body || "";
+  const about = byTitle(/^(DESCRIERE|DESCRIZIONE|DESCRIPTION)/);
+  let shortRaw = "";
+  let descRaw = about ? divByClass(about, "more-details--descrizione-text") || about : "";
+  if (!about) {
+    // Kiturile n-au "Descriere": au un rand de prezentare si cate o sectiune
+    // pentru fiecare produs din kit.
+    const intro = /<p class="desc"[^>]*>([\s\S]*?)<\/p>/i.exec(section)?.[1]?.trim() || "";
+    shortRaw = intro;
+    descRaw =
+      (intro ? `<p>${intro}</p>` : "") +
+      sections.map((s) => `<h3>${s.title}</h3>${divByClass(s.body, "kit-main-description")}`).join("");
   }
 
-  const description = cleanHtml(divById(html, "one"));
-  const descPlain = plainText(divById(html, "one"));
-  const imgRel = /network\/img\/Articoli\/big\/[\w.-]+/i.exec(html)?.[0] || "";
+  const imgSrc =
+    /class="scheda-prodotto--thumb[^>]*?src="([^"]+)"/i.exec(section)?.[1] ||
+    /class="product-image"[^>]*?src="([^"]+)"/i.exec(section)?.[1] ||
+    "";
+  const absolute = (u: string) => (!u || /nofoto/i.test(u) ? "" : new URL(u, `${BASE}/`).toString());
 
   return {
     ok: true,
     details: {
-      description,
-      shortDescription: firstSentences(descPlain, 180),
-      ingredients: cleanHtml(divById(html, "20")),
-      usageInfo: cleanHtml(divById(html, "21")),
-      warnings: cleanHtml(divById(html, "22")),
-      // Tabul de certificari incepe cu titlul "Certifications" — il scoatem.
-      certifications: cleanHtml(divById(html, "24")).replace(/^\s*Certifications\s*/i, ""),
-      quantity: plainText(/class="size-case"[^>]*>([\s\S]{0,160}?)<\/div>/i.exec(html)?.[1] || ""),
-      points: Number(/Puncte Volum[^0-9]{0,20}([\d.,]+)/i.exec(html)?.[1]?.replace(",", ".")) || null,
-      datasheetUrl: /href="([^"]*\.pdf)"/i.exec(html)?.[1] || "",
-      imageUrl: imgRel ? `${BASE}/${imgRel}` : "",
-      sku: /Cod\s*produs\s*[:\s]*(\w+)/i.exec(plainText(html))?.[1] || "",
+      description: cleanHtml(descRaw),
+      shortDescription: firstSentences(plainText(shortRaw || descRaw), 180),
+      ingredients: cleanHtml(byTitle(/INAUNTRU|INGREDIENT|CONTINE|COSA C/)),
+      usageInfo: cleanHtml(byTitle(/FOLOSE|UTILIZ|COME SI USA/)),
+      warnings: cleanHtml(byTitle(/AVERTI|AVVERTENZE|WARNING/)),
+      // Continutul incepe cu titlul "Certifications" — il scoatem.
+      certifications: cleanHtml(byTitle(/CERTIFI/)).replace(/^\s*(<b>)?\s*Certifications\s*(<\/b>)?\s*(<br\s*\/?>)?\s*/i, ""),
+      quantity: plainText(divByClass(section, "pricerow--weight")),
+      points: Number(/([\d.,]+)\s*Puncte Volum/i.exec(section)?.[1]?.replace(",", ".")) || null,
+      datasheetUrl: absolute(/class="icodownload"[^>]*?href="([^"]+\.pdf)"/i.exec(section)?.[1] || ""),
+      imageUrl: absolute(imgSrc),
+      sku: /itemprop="sku"[^>]*>\s*([\w-]+)/i.exec(section)?.[1] || "",
       price: prices.endUser,
       distributorPrice: prices.distributor,
-      available: readAvailability(html),
+      available: readAvailability(section),
     },
   };
 }

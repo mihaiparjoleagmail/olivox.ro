@@ -20,6 +20,8 @@ interface ScanResult {
   /** true = vreo pagina de listare n-a raspuns, deci catalogul citit e incomplet. */
   partial?: boolean;
   failures?: string[];
+  /** Linkuri moarte spre mysnep, inlocuite cu cele noi. */
+  linksFixed?: number;
   supplierTotal: number;
   ourTotal: number;
   unchanged: number;
@@ -34,6 +36,7 @@ type Tab = "prices" | "stock" | "new" | "missing";
 const REASONS: Record<string, string> = {
   expired: "sesiune expirata",
   not_found: "pret negasit",
+  gone: "produsul nu mai exista la furnizor",
   http_error: "pagina inaccesibila",
   network: "eroare de retea",
 };
@@ -267,7 +270,7 @@ export default function SincronizarePage() {
           <p className="price-sync__lead" style={{ margin: 0 }}>
             {scan
               ? <>Ultima scanare: <strong>{new Date(scan.scannedAt).toLocaleString("ro-RO")}</strong> &middot;{" "}
-                  {scan.supplierTotal} produse la furnizor, {scan.ourTotal} la noi, {scan.unchanged} cu pretul neschimbat</>
+                  {scan.supplierTotal} produse la furnizor, {scan.ourTotal} la noi, {scan.unchanged} cu pretul neschimbat{scan.linksFixed ? `, ${scan.linksFixed} linkuri spre mysnep actualizate` : ""}</>
               : "Nu s-a facut nicio scanare inca."}
           </p>
         </div>
@@ -280,11 +283,9 @@ export default function SincronizarePage() {
 
       {scan?.partial && (
         <div className="price-sync__error">
-          Scanare incompleta: {scan.failures?.length} pagini de listare nu au raspuns
+          Scanare incompletă: {scan.failures?.length} citiri nu au reușit
           ({scan.failures?.slice(0, 3).join(", ")}{(scan.failures?.length || 0) > 3 ? ", ..." : ""}).
-          Preturile, stocul si produsele noi sunt corecte, dar lista &bdquo;nu mai sunt la ei&rdquo;
-          nu se calculeaza &mdash; ar aparea acolo produse pe care doar nu am apucat sa le citim.
-          Da o scanare noua.
+          Ce vezi mai jos este corect, dar pot lipsi produse. Pornește o scanare nouă.
         </div>
       )}
 
