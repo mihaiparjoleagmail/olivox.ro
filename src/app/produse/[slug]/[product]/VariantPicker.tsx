@@ -26,7 +26,7 @@ export default function VariantPicker({
         {options.map((o) => (
           <li key={o.id}>
             <Link
-              href={`/produse/${categorySlug}/${o.slug}`}
+              href={`/produse/${o.category || categorySlug}/${o.slug}`}
               prefetch={false}
               scroll={false}
               className="pd-variants__opt"

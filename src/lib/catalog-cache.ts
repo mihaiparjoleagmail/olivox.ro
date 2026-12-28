@@ -77,6 +77,8 @@ export interface VariantOption {
   id: number;
   slug: string;
   label: string;
+  /** Categoria proprie: adresa canonica a paginii ei. */
+  category: string;
 }
 
 // null = produsul nu exista (raspuns valid, se memoreaza).
@@ -134,14 +136,14 @@ export const getVariantOptionsCached = unstable_cache(
   async (group: string): Promise<VariantOption[]> => {
     const { data, error } = await supabase
       .from("products")
-      .select("id, slug, variants")
+      .select("id, slug, category_slugs, variants")
       .contains("variants", JSON.stringify([{ group }]));
     if (error) throw new Error(`variante ${group}: ${error.message}`);
     return (data || [])
-      .map((p) => ({ id: p.id as number, slug: p.slug as string, v: variantInfo(p.variants)! }))
+      .map((p) => ({ id: p.id as number, slug: p.slug as string, category: (p.category_slugs as string[] | null)?.[0] || "", v: variantInfo(p.variants)! }))
       .sort((a, b) => a.v.sort - b.v.sort)
-      .map(({ id, slug, v }) => ({ id, slug, label: v.label }));
+      .map(({ id, slug, category, v }) => ({ id, slug, category, label: v.label }));
   },
-  ["olivox-variant-options"],
+  ["olivox-variant-options-v2"],
   { revalidate: TTL, tags: [CATALOG_TAG] }
 );
