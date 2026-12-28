@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { getSiteConfig } from "./site-config";
+import { prenumeSigur, type ProductInfo } from "./cart-recovery-content";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const resend = new Resend(RESEND_API_KEY);
@@ -194,66 +195,116 @@ export async function sendClientEmail(data: OrderEmailData) {
   if (error) throw error;
 }
 
-/** Emailul de recuperare a unui cos abandonat: produsele + un buton care reface cosul. Fara reducere. */
-export async function sendAbandonedCartEmail(data: {
+export interface AbandonedCartEmailItem {
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+  image_url?: string;
+  /** Pagina produsului, adresa completa. */
+  product_url?: string;
+  /** Prezentarea scurta, modul de folosire, supliment sau nu (lib/cart-recovery-content). */
+  info: ProductInfo;
+}
+
+interface AbandonedCartEmailData {
   customer_name: string;
   customer_email: string;
-  items: { product_name: string; quantity: number; unit_price: number; line_total: number; image_url?: string }[];
+  items: AbandonedCartEmailItem[];
   products_value: number;
   resume_url: string;
   /** Cosul a fost lasat in magazinul unui distribuitor: el e persoana de contact. */
   distributor?: { name: string; phone: string };
-}) {
-  if (!RESEND_API_KEY) throw new Error("RESEND_API_KEY nu este configurat");
-  const config = await getSiteConfig();
+}
+
+/** Cate produse primesc prezentare; restul apar doar cu poza si pret. */
+const MAX_PREZENTATE = 3;
+
+/** Subiectul si HTML-ul emailului de recuperare: produsele, ce sunt, cum se comanda. Fara reducere. */
+export function buildAbandonedCartEmail(
+  data: AbandonedCartEmailData,
+  config: { logoHtml: string; siteName: string; tagline: string; phone: string; domain: string }
+): { subject: string; html: string } {
   const contactPhone = data.distributor?.phone || config.phone;
   const wa = contactPhone.replace(/\D/g, "").replace(/^0/, "40");
-  const prenume = esc(data.customer_name.trim().split(/\s+/)[0] || "");
-  const randuri = data.items
-    .map(
-      (it) => `<tr>
-        <td style="width:64px;padding:10px 12px 10px 0;border-bottom:1px solid #f0f0f0">${
-          it.image_url ? `<img src="${esc(it.image_url)}" alt="" width="56" height="56" style="display:block;width:56px;height:56px;object-fit:contain;border-radius:8px;background:#f9fafb">` : ""
+  const cine = data.distributor?.name || "Mirela";
+  const prenume = prenumeSigur(data.customer_name);
+  const prim = data.items[0].info.label;
+  const unul = data.items.length === 1;
+  const cos = unul ? prim : `${prim} și încă ${data.items.length - 1}`;
+  const buton = `<p style="text-align:center;margin:0 0 24px">
+        <a href="${esc(data.resume_url)}" style="display:inline-block;background:#1a6b3a;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:15px 30px;border-radius:10px">Înapoi la coșul meu</a>
+      </p>`;
+
+  const produse = data.items
+    .map((it, i) => {
+      const detalii = i < MAX_PREZENTATE;
+      const rand = (titlu: string, text: string) =>
+        `<p style="margin:8px 0 0;font-size:14px;line-height:1.55;color:#374151">${titlu ? `<strong style="color:#1a1a2e">${titlu}</strong> ` : ""}${esc(text)}</p>`;
+      return `<table role="presentation" style="width:100%;border-collapse:collapse;border-bottom:1px solid #e5e7eb"><tr>
+        <td style="width:104px;padding:16px 16px 8px 0;vertical-align:top">${
+          it.image_url ? `<img src="${esc(it.image_url)}" alt="${esc(it.info.label)}" width="104" height="104" style="display:block;width:104px;height:104px;object-fit:contain;border-radius:8px;background:#f9fafb">` : ""
         }</td>
-        <td style="padding:10px 0;border-bottom:1px solid #f0f0f0;font-size:14px;color:#1a1a2e">${esc(it.product_name)}<br><span style="color:#6b7280;font-size:13px">${it.quantity} × ${it.unit_price} RON</span></td>
-        <td style="padding:10px 0;border-bottom:1px solid #f0f0f0;font-size:14px;text-align:right;white-space:nowrap"><strong>${it.line_total} RON</strong></td>
-      </tr>`
-    )
+        <td style="padding:16px 0 8px;vertical-align:middle">
+          <p style="margin:0;font-size:16px;font-weight:700;color:#1a1a2e;line-height:1.35">${esc(it.info.label)}</p>
+          <p style="margin:4px 0 0;font-size:14px;color:#4b5563">${it.quantity} × ${it.unit_price} RON${it.quantity > 1 ? ` = <strong>${it.line_total} RON</strong>` : ""}${it.info.supplement ? "<br>Supliment alimentar" : ""}</p>
+        </td></tr>${
+          detalii && (it.info.about || it.info.usage || it.product_url)
+            ? `<tr><td colspan="2" style="padding:0 0 18px">
+          ${it.info.about ? rand("", it.info.about) : ""}
+          ${it.info.usage ? rand("Cum se folosește:", it.info.usage) : ""}
+          ${it.product_url ? `<p style="margin:8px 0 0;font-size:14px"><a href="${esc(it.product_url)}" style="color:#1a6b3a;font-weight:600">Ingrediente și detalii complete</a></p>` : ""}
+        </td></tr>`
+            : ""
+        }</table>`;
+    })
     .join("");
 
   const html = `
 <!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
-<body style="font-family:'Segoe UI',Arial,sans-serif;background:#f4f5f7;margin:0;padding:20px">
-  <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08)">
-    <div style="background:#1a6b3a;color:#fff;padding:24px 32px"><h1 style="margin:0;font-size:20px;font-weight:700">${config.logoHtml}</h1></div>
-    <div style="padding:32px">
-      <p style="font-size:16px;margin:0 0 12px">Salut${prenume ? ` <strong>${prenume}</strong>` : ""},</p>
-      <p style="font-size:14px;color:#374151;margin:0 0 20px;line-height:1.55">Ai lăsat produsele de mai jos în coș. Le-am păstrat pentru tine: apasă butonul și comanda e gata de trimis, cu datele tale deja completate.</p>
-      <table style="width:100%;border-collapse:collapse;margin-bottom:8px">${randuri}</table>
-      <p style="font-size:14px;text-align:right;margin:0 0 24px;color:#374151">Total produse: <strong>${data.products_value} RON</strong> <span style="color:#6b7280">(+ transport)</span></p>
-      <p style="text-align:center;margin:0 0 24px">
-        <a href="${esc(data.resume_url)}" style="display:inline-block;background:#1a6b3a;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 28px;border-radius:10px">Finalizează comanda</a>
-      </p>
-      <p style="font-size:13px;color:#374151;line-height:1.55;margin:0">
-        Ai o întrebare despre produse? Scrie-ne pe <a href="https://wa.me/${wa}" style="color:#25D366;font-weight:700">WhatsApp</a>
-        sau sună la <a href="tel:${esc(contactPhone)}" style="color:#1a6b3a;font-weight:600">${esc(contactPhone)}</a>${data.distributor ? ` (${esc(data.distributor.name)}, distribuitorul tău Snep)` : ""}.
+<html lang="ro">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="font-family:'Segoe UI',Arial,sans-serif;background:#f4f5f7;margin:0;padding:16px">
+  <div style="display:none;max-height:0;overflow:hidden">Coșul și datele tale sunt salvate. Nu plătești nimic când trimiți comanda.</div>
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden">
+    <div style="background:#1a6b3a;color:#ffffff;padding:20px 24px"><div style="margin:0;font-size:20px;font-weight:700">${config.logoHtml}</div></div>
+    <div style="padding:28px 24px">
+      <p style="font-size:16px;margin:0 0 12px;color:#1a1a2e">Bună${prenume ? `, ${esc(prenume)}` : ""}!</p>
+      <p style="font-size:15px;color:#374151;margin:0 0 20px;line-height:1.55">Sunt ${esc(cine)}${data.distributor ? ", distribuitorul tău Snep" : " de la Olivox"}. Ai început o comandă și nu ai mai trimis-o, așa că ți-am păstrat coșul. Mai jos ai pe scurt ce ai ales.</p>
+      ${buton}
+      ${produse}
+      <p style="font-size:15px;text-align:right;margin:14px 0 24px;color:#374151">Total produse: <strong>${data.products_value} RON</strong><br><span style="font-size:13px;color:#6b7280">Transportul îl vezi în coș.</span></p>
+      ${buton}
+      <p style="font-size:15px;font-weight:700;color:#1a1a2e;margin:0 0 8px">Ce se întâmplă după ce trimiți comanda</p>
+      <ol style="margin:0 0 24px;padding-left:20px;font-size:14px;line-height:1.6;color:#374151">
+        <li>Verific comanda și te contactez ca să o confirmăm împreună.</li>
+        <li>Primești pe WhatsApp sau pe e-mail linkul securizat de plată cu cardul, direct către Snep.</li>
+        <li>După plată, produsele pleacă spre tine. La curier nu plătești nimic.</li>
+      </ol>
+      <p style="font-size:14px;color:#374151;line-height:1.6;margin:0">
+        Nu ești sigur că ți se potrivește? Întreabă-mă înainte să comanzi, pe <a href="https://wa.me/${wa}" style="color:#1a6b3a;font-weight:700">WhatsApp</a>
+        sau la <a href="tel:${esc(contactPhone)}" style="color:#1a6b3a;font-weight:700">${esc(contactPhone)}</a>. Condițiile de livrare și retur sunt <a href="${esc(config.domain.replace(/\/+$/, ""))}/livrare-si-retur" style="color:#1a6b3a">aici</a>.
       </p>
     </div>
-    <div style="background:#f9fafb;padding:20px 32px;text-align:center;font-size:12px;color:#9ca3af">
-      <p style="margin:0 0 4px">${config.siteName} &mdash; ${config.tagline}</p>
-      <p style="margin:0">Ai primit acest mesaj o singură dată, pentru că ai început o comandă pe site.</p>
+    <div style="background:#f9fafb;padding:18px 24px;font-size:12px;line-height:1.5;color:#6b7280">
+      ${
+        data.items.some((it) => it.info.supplement)
+          ? `<p style="margin:0 0 10px">Suplimentele alimentare nu sunt medicamente și nu sunt destinate tratării, prevenirii sau vindecării vreunei boli. Nu înlocuiesc o dietă variată și echilibrată. Consultă medicul înainte de utilizare, în special dacă urmezi un tratament medicamentos.</p>`
+          : ""
+      }
+      <p style="margin:0">${config.siteName} &mdash; ${config.tagline}. Primești acest mesaj o singură dată, pentru că ai început o comandă pe site.</p>
     </div>
   </div>
 </body>
 </html>`;
 
-  const { error } = await resend.emails.send({
-    from: config.emailFrom,
-    to: data.customer_email,
-    subject: `Produsele tale te așteaptă în coș — ${config.siteName}`,
-    html,
-  });
+  return { subject: `${prenume ? `${prenume}, ți-am` : "Ți-am"} păstrat coșul: ${cos}`, html };
+}
+
+export async function sendAbandonedCartEmail(data: AbandonedCartEmailData) {
+  if (!RESEND_API_KEY) throw new Error("RESEND_API_KEY nu este configurat");
+  const config = await getSiteConfig();
+  const { subject, html } = buildAbandonedCartEmail(data, config);
+  const { error } = await resend.emails.send({ from: config.emailFrom, to: data.customer_email, subject, html });
   if (error) throw error;
 }

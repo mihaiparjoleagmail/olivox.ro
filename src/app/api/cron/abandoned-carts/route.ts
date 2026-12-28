@@ -5,6 +5,7 @@ import { sendSms, isMobileRo } from "@/lib/sms";
 import { recoveryToken, phoneKey, type RecoveryState } from "@/lib/cart-recovery";
 import { BASE_URL, getApprovedBySlug, storeUrl } from "@/lib/distributors-server";
 import { displayPrice } from "@/lib/price";
+import { productInfo, smsRecuperare, type RecoveryProduct } from "@/lib/cart-recovery-content";
 
 // RECUPERARE COSURI ABANDONATE (vercel.json: in fiecare ora).
 //
@@ -34,7 +35,7 @@ interface Row {
   last_seen_at: string;
 }
 
-interface SnapItem { product_id?: number; product_name?: string; quantity?: number }
+interface SnapItem { product_id?: number; product_name?: string; quantity?: number; page_path?: string }
 
 /** Produsele cosului; cosurile vechi (formularul de pe pagina de produs) au un singur produs, pe rand. */
 function cartItems(c: Row): SnapItem[] {
@@ -95,7 +96,7 @@ export async function GET(req: NextRequest) {
   // Preturile si pozele de acum (cosul se reface oricum cu preturile curente).
   const ids = [...new Set(pending.flatMap((c) => cartItems(c).map((it) => Number(it.product_id)).filter((n) => n > 0)))];
   const { data: products } = ids.length
-    ? await supabase.from("products").select("id, name, price, stock_status, r2_image_url, image_url").in("id", ids)
+    ? await supabase.from("products").select("id, name, slug, category_slugs, price, stock_status, r2_image_url, image_url, meta_title, meta_description, short_description, description, usage_info, warnings").in("id", ids)
     : { data: [] as Record<string, unknown>[] };
   const byId = new Map((products || []).map((p) => [Number(p.id), p]));
 
@@ -107,20 +108,32 @@ export async function GET(req: NextRequest) {
       if (!dryRun) await supabase.from("abandoned_carts").update({ resolved_at: new Date().toISOString() }).eq("id", c.id);
       continue;
     }
+    const slug = typeof c.snapshot?.distributor_slug === "string" ? c.snapshot.distributor_slug : null;
+    const distributor = slug ? await getApprovedBySlug(slug) : null;
+    const base = distributor ? storeUrl(distributor.slug) : BASE_URL;
+
     const items = cartItems(c)
       .map((it) => {
         const p = byId.get(Number(it.product_id));
         if (!p || p.stock_status === "out_of_stock" || displayPrice(p.price as number) <= 0) return null;
         const unit = displayPrice(p.price as number);
         const q = Math.max(1, Math.floor(Number(it.quantity) || 1));
-        return { product_name: String(p.name || it.product_name || ""), quantity: q, unit_price: unit, line_total: unit * q, image_url: String(p.r2_image_url || p.image_url || "") || undefined };
+        // page_path vine din browser: il folosim doar daca e chiar o pagina de produs de-a noastra.
+        const cat = Array.isArray(p.category_slugs) ? p.category_slugs[0] : null;
+        const path = cat ? `/produse/${cat}/${p.slug}` : /^\/produse\/[a-z0-9-]+\/[a-z0-9-]+$/i.test(it.page_path || "") ? it.page_path : null;
+        return {
+          product_name: String(p.name || it.product_name || ""),
+          quantity: q,
+          unit_price: unit,
+          line_total: unit * q,
+          image_url: String(p.r2_image_url || p.image_url || "") || undefined,
+          product_url: path ? `${base}${path}` : undefined,
+          info: productInfo(p as unknown as RecoveryProduct),
+        };
       })
       .filter((x): x is NonNullable<typeof x> => !!x);
     if (!items.length) { report.faraProduse++; continue; }
 
-    const slug = typeof c.snapshot?.distributor_slug === "string" ? c.snapshot.distributor_slug : null;
-    const distributor = slug ? await getApprovedBySlug(slug) : null;
-    const base = distributor ? storeUrl(distributor.slug) : BASE_URL;
     const link = `${base}/cos?recuperare=${recoveryToken(c.id)}`;
     const state: RecoveryState = { ...((c.snapshot?.recovery || {}) as RecoveryState) };
 
@@ -147,9 +160,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (smsOk && isMobileRo(c.customer_phone) && !state.sms_sent_at) {
-      const first = items[0].product_name.slice(0, 40).trim();
-      const label = items.length > 1 ? `${first} si inca ${items.length - 1}` : first;
-      const r = await sendSms(c.customer_phone!, `Olivox: ai lasat in cos ${label}. Comanda e pregatita, o finalizezi aici: ${link}&c=s`);
+      const r = await sendSms(c.customer_phone!, smsRecuperare({ labels: items.map((it) => it.info.label), link: `${link}&c=s`, distributor: distributor?.name }));
       if (r.ok) { state.sms_sent_at = new Date().toISOString(); report.sms++; }
       else report.esuate.push(`#${c.id} sms: ${r.error}`);
     }
