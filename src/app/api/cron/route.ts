@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { supabase } from "@/lib/supabase";
+import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
 import { buildFeed } from "@/lib/feed-builder";
 
 // Cron job: sync AWB tracking status from FanCourier and Sameday

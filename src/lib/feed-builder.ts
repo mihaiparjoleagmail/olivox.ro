@@ -1,5 +1,6 @@
 import { variantInfo } from "./variants";
 import { supabase } from "@/lib/supabase";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 
 const BASE = "https://olivox.ro";
 // Costul de transport vine din site_config (Admin -> Setari -> Preturi).
@@ -261,12 +262,12 @@ ${parts.join("\n")}
 export async function saveStats(stats: FeedStats) {
   const key = `feed_stats_${stats.platform}`;
   try {
-    await supabase.from("settings").upsert({ key, value: JSON.stringify(stats) }, { onConflict: "key" });
+    await supabaseAdmin.from("settings").upsert({ key, value: JSON.stringify(stats) }, { onConflict: "key" });
   } catch {}
 }
 
 export async function getAllStats(): Promise<Record<FeedPlatform, FeedStats | null>> {
-  const { data } = await supabase
+  const { data } = await supabaseAdmin
     .from("settings")
     .select("key, value")
     .in("key", ["feed_stats_google", "feed_stats_facebook", "feed_stats_tiktok"]);

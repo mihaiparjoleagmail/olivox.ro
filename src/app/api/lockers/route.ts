@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { supabaseAdmin as supabase } from "@/lib/supabase-admin";
 
 async function getSamedaySettings() {
   const { data } = await supabase.from("settings").select("value").eq("key", "sameday").single();

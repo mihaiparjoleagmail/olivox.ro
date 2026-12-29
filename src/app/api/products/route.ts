@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import { listProducts } from "@/lib/products-list";
 
 
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
 
     // Resolve addon groups into custom_fields
     if (data.addon_group_ids?.length) {
-      const { data: settingsRow } = await supabase.from("settings").select("value").eq("key", "addon_groups").single();
+      const { data: settingsRow } = await supabaseAdmin.from("settings").select("value").eq("key", "addon_groups").single();
       if (settingsRow) {
         try {
           const groups = JSON.parse(settingsRow.value);

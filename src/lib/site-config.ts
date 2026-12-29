@@ -108,7 +108,7 @@ async function citesteSiteConfig(): Promise<unknown> {
   const { unstable_cache } = await import("next/cache");
   return unstable_cache(
     async (): Promise<unknown> => {
-      const { supabase } = await import("./supabase");
+      const { supabaseAdmin: supabase } = await import("./supabase-admin");
       const { data, error } = await supabase.from("settings").select("value").eq("key", "site_config").maybeSingle();
       if (error) throw new Error(error.message);
       return data?.value ?? null;

@@ -4,8 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 // NEVER expose this client to the browser or use NEXT_PUBLIC_ env vars here.
 const SECRET =
   process.env.SUPABASE_SECRET_KEY ||
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+  process.env.SUPABASE_SERVICE_ROLE_KEY || "placeholder-server-key";
 
 export const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
