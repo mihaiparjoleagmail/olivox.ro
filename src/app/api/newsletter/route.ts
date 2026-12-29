@@ -47,7 +47,7 @@ export async function POST(request: Request) {
         const config = await getSiteConfig();
         await resend.emails.send({
           from: config.emailFrom || "Olivox <no-reply@olivox.ro>",
-          replyTo: config.emailAdmin || undefined,
+          replyTo: config.emailOrders || config.emailAdmin || undefined,
           to: email,
           subject: "Bine ai venit la Olivox",
           html: `

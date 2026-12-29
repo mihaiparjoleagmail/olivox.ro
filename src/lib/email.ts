@@ -187,8 +187,8 @@ export async function sendClientEmail(data: OrderEmailData) {
 
   const { error } = await resend.emails.send({
     from: config.emailFrom,
-    // expeditorul e no-reply si olivox.ro nu primeste emailuri: raspunsurile merg la emailAdmin
-    replyTo: config.emailAdmin || undefined,
+    // expeditorul e no-reply: raspunsurile merg la comenzi@, care ajunge la emailAdmin (webhook resend-inbound)
+    replyTo: config.emailOrders || config.emailAdmin || undefined,
     to: data.customer_email,
     subject: `Comanda #${data.order_id} confirmata — ${config.siteName}`,
     html,
@@ -307,6 +307,6 @@ export async function sendAbandonedCartEmail(data: AbandonedCartEmailData) {
   if (!RESEND_API_KEY) throw new Error("RESEND_API_KEY nu este configurat");
   const config = await getSiteConfig();
   const { subject, html } = buildAbandonedCartEmail(data, config);
-  const { error } = await resend.emails.send({ from: config.emailFrom, replyTo: config.emailAdmin || undefined, to: data.customer_email, subject, html });
+  const { error } = await resend.emails.send({ from: config.emailFrom, replyTo: config.emailOrders || config.emailAdmin || undefined, to: data.customer_email, subject, html });
   if (error) throw error;
 }

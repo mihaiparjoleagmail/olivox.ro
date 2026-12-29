@@ -191,7 +191,7 @@ async function send(to: string, subject: string, body: string) {
   const { error } = await resend.emails.send({
     from: config.emailFrom || "Olivox <no-reply@olivox.ro>",
     to,
-    replyTo: config.emailAdmin || undefined,
+    replyTo: config.emailOrders || config.emailAdmin || undefined,
     subject,
     html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1e2820;line-height:1.6">${body}
 <hr style="border:none;border-top:1px solid #e2dac3;margin:24px 0"/><p style="font-size:12px;color:#6d7669">olivox.ro — rețeaua de distribuitori Snep</p></div>`,
