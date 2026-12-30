@@ -61,6 +61,12 @@ interface OrderEmailData {
   distributor?: { name: string; slug: string; phone: string };
 }
 
+/** „Răspunde” din atelier merge la client. O adresă scrisă greșit e lăsată deoparte: Resend ar respinge tot emailul. */
+function replyToClient(email?: string | null): string | undefined {
+  const adresa = (email || "").trim();
+  return /^[A-Za-z0-9_%+'-]+(\.[A-Za-z0-9_%+'-]+)*@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/.test(adresa) ? adresa : undefined;
+}
+
 export async function sendOrderEmail(data: OrderEmailData) {
   if (!RESEND_API_KEY) return;
   const config = await getSiteConfig();
@@ -114,6 +120,7 @@ export async function sendOrderEmail(data: OrderEmailData) {
   const { error } = await resend.emails.send({
     from: config.emailFrom || "Olivox <no-reply@olivox.ro>",
     to: adminEmail,
+    replyTo: replyToClient(data.customer_email),
     subject: `${data.distributor ? `[${data.distributor.name}] ` : ""}Comanda #${data.order_id} — ${data.product_name || "produs Snep"}`,
     html,
   });
